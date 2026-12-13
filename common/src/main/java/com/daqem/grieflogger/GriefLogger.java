@@ -55,7 +55,6 @@ public class GriefLogger {
         RegisterCommandEvent.registerEvent();
 
         ChatEvent.registerEvent();
-        CommandEvent.registerEvent();
         ServerStartedEvent.registerEvent();
         ServerStoppedEvent.registerEvent();
     }

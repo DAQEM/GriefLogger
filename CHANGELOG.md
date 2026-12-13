@@ -4,6 +4,27 @@ All notable changes to GriefLogger are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [23.1.0] - 2026-12-13
+
+### Added
+- Added `mc-test` cases for tab completion, the command log, and the operator requirement of the `/grieflogger` commands.
+
+### Changed
+- Ported GriefLogger from Minecraft 26.3 to Minecraft 26.4 across Fabric and NeoForge:
+  - Updated dependencies to Fabric API `0.169.4+26.4`, NeoForge `26.4.0.28-beta`, and NeoForm `26.4-1`.
+  - Updated the build to Fabric Loom `1.20.2` and Gradle `9.9.4`.
+  - Updated DAQEM library dependencies to Knot `23.2.12`, UILib `23.1.0`, and YAMLConfig `23.1.0`.
+  - Updated `supported_minecraft_versions` to `26.4` and the GitHub Actions branch triggers (`publish.yml` → `26.4`, `test.yml` → `26.4-dev`).
+- Migrated the commands to the Minecraft 26.4 command API, which refuses to start the server with the old types:
+  - Requirements now use Knot's `PermissionsService#require` instead of lambdas.
+  - Arguments now use `StringArgument` and `IntegerArgument` instead of Brigadier's `StringArgumentType` and `IntegerArgumentType`.
+  - Suggestions now use `SuggestionProviders.serverOnly` and `SuggestionContext` instead of the removed `SharedSuggestionProvider`.
+- Player commands are now logged from a `Commands.performCommand` mixin. Knot's `COMMAND_PERFORM` event no longer holds the player that ran the command.
+- `/grieflogger` commands run by the console or a command block on behalf of a player (e.g. `/execute as`) are now checked against the permission level of that source instead of the player's permission nodes.
+
+### Fixed
+- The `grieflogger.command` permission nodes can now be granted and denied by permission managers on NeoForge. Before, only the operator level counted there.
+
 ## [22.1.0] - 2026-12-13
 
 ### Added

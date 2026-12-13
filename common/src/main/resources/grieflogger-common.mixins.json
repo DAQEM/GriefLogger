@@ -9,6 +9,7 @@
     "ItemMixin",
     "MixinArmorStand",
     "MixinBucketItem",
+    "MixinCommands",
     "MixinEnderManLeaveBlockGoal",
     "MixinEnderManTakeBlockGoal",
     "MixinLivingEntity",

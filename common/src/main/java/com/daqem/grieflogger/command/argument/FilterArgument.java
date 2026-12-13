@@ -7,7 +7,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 
 import java.util.List;
 import java.util.Optional;
@@ -49,7 +49,7 @@ public class FilterArgument implements ArgumentType<IFilter> {
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-        return SharedSuggestionProvider.suggest(getSuggestions(context, builder), builder);
+        return SuggestionContext.suggest(getSuggestions(context, builder), builder);
     }
 
     private <S> String[] getSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
