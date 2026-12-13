@@ -221,7 +221,16 @@ class NativeRelocator
 
 		if (outputFilePath.toFile().exists())
 		{
-			return Files.readAllBytes(outputFilePath);
+			byte[] cached = Files.readAllBytes(outputFilePath);
+
+			// Relocation keeps the size of a library, except for Mac libraries, which are signed again.
+			if (cached.length != content.length && !outputPath.endsWith(".dylib"))
+			{
+				throw new IllegalStateException(outputFilePath + " is " + cached.length + " bytes, expected "
+						+ content.length + ". It is damaged or belongs to another SQLite version, delete it to regenerate it.");
+			}
+
+			return cached;
 		}
 
 		System.out.println("Relocating to " + outputPath + "...");
