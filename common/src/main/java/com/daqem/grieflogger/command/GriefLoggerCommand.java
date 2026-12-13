@@ -20,7 +20,7 @@ public class GriefLoggerCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> commandWithPrefix(String prefix) {
         return Commands.literal(prefix)
-                .requires(source -> Knot.PERMISSIONS.check(source, "grieflogger.command", PermissionLevel.GAMEMASTERS))
+                .requires(Knot.PERMISSIONS.require("grieflogger.command", PermissionLevel.GAMEMASTERS))
                 .then(INSPECT.getCommand())
                 .then(LOOKUP.getCommand())
                 .then(PAGE.getCommand());

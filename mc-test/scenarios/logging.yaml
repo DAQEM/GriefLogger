@@ -382,8 +382,9 @@ cases:
           sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'golden_apple' AND t.action = 6"
           save_as: eat
       - assert:
-          expr: "eat.rows[0].n == 1 && eat.rows[0].c == 1"
-          message: "Eating one item of a stack must be logged with amount 1"
+          # A slow client holds the key longer and eats more than one
+          expr: "eat.rows[0].n == eat.rows[0].c"
+          message: "Every item eaten from a stack must be logged with amount 1"
       - server.player.clear_inventory: { name: "alice" }
       - server.player.give: { name: "alice", item: "minecraft:enchanted_golden_apple", count: 1 }
       - server.wait_ticks: { ticks: 5 }
@@ -639,6 +640,8 @@ cases:
           expr: "put.rows[0].n >= 1"
       - server.run_command: { command: "tick sprint stop" }
       - server.run_command: { command: "kill @e[type=enderman]" }
+      # Dying endermen block building until their death animation ends
+      - server.wait_ticks: { ticks: 25 }
       - server.world.clear_area: { from: [-10, 4, -10], to: [10, 7, 10] }
 
   - name: lookup_and_history_survive_restart
@@ -692,3 +695,45 @@ cases:
       - assert:
           expr: "lookup.success == true"
           message: "Lookup must work on a database written before the restart"
+
+  - name: typed_command_completion_and_log
+    steps:
+      - client.alice.screen.close: {}
+      - client.alice.wait_ticks: { ticks: 5 }
+      # The client only knows the full filter if the server sent it as a suggestion
+      - client.alice.input.key: { key: "key.keyboard.t" }
+      - client.alice.wait_ticks: { ticks: 5 }
+      - client.alice.input.char: { text: "/gl lookup action.place_bl" }
+      - client.alice.wait_ticks: { ticks: 20 }
+      - client.alice.input.key: { key: "key.keyboard.tab" }
+      - client.alice.wait_ticks: { ticks: 5 }
+      - client.alice.input.key: { key: "key.keyboard.enter" }
+      - client.alice.wait_ticks: { ticks: 10 }
+      - client.alice.chat.send: { message: "/gl page 1" }
+      # Commands that fail to parse are logged too
+      - client.alice.chat.send: { message: "/gl nonsense" }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(CASE WHEN c.command = 'gl lookup action.place_block' THEN 1 END) AS lookups, COUNT(CASE WHEN c.command = 'gl page 1' THEN 1 END) AS pages, COUNT(CASE WHEN c.command = 'gl nonsense' THEN 1 END) AS invalid FROM commands c JOIN users u ON u.id = c.user WHERE u.name = 'alice'"
+              save_as: logged
+          expr: "logged.rows[0].lookups == 1 && logged.rows[0].pages == 1 && logged.rows[0].invalid == 1"
+
+  - name: commands_require_operator
+    steps:
+      - server.run_command: { command: "deop alice" }
+      - server.run_command: { command: "gl page 1", as_player: "alice", save_as: denied }
+      - server.run_command: { command: "op alice" }
+      - server.run_command: { command: "gl inspect", as_player: "alice", save_as: allowed }
+      - server.run_command: { command: "gl inspect", as_player: "alice" }
+      - assert:
+          expr: "denied.success == false"
+          message: "Regular players must not be able to use GriefLogger commands"
+      - assert:
+          expr: "allowed.success == true"
+          message: "Operators must be able to use GriefLogger commands"

@@ -13,7 +13,7 @@ public class InspectCommand implements ICommand {
     @Override
     public LiteralArgumentBuilder<CommandSourceStack> getCommand() {
         return Commands.literal("inspect")
-                .requires(source -> Knot.PERMISSIONS.check(source, "grieflogger.command.inspect", PermissionLevel.GAMEMASTERS))
+                .requires(Knot.PERMISSIONS.require("grieflogger.command.inspect", PermissionLevel.GAMEMASTERS))
                 .executes(context -> inspect(context.getSource()));
     }
 
