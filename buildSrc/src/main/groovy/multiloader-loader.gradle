@@ -139,3 +139,17 @@ shadowJar {
 }
 
 assemble.dependsOn shadowJar
+
+// Loads the relocated SQLite natives from the published jar, on the OS that runs the build.
+tasks.register('verifyShadedSqlite', Exec) {
+    // Both tasks write the same file.
+    dependsOn jar, shadowJar
+
+    workingDir temporaryDir
+    commandLine javaToolchains.launcherFor(java.toolchain).get().executablePath,
+            '--enable-native-access=ALL-UNNAMED',
+            '-cp', shadowJar.archiveFile.get().asFile,
+            rootProject.file('gradle/scripts/VerifyShadedSqlite.java')
+}
+
+check.dependsOn verifyShadedSqlite
