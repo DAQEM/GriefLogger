@@ -14,10 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Item.class)
 public class ItemMixin {
 
-    @Inject(at = @At("RETURN"), method = "finishUsingItem")
+    // Runs before the stack shrinks, so the last item of a stack is not logged as air.
+    @Inject(at = @At("HEAD"), method = "finishUsingItem")
     public void onUse(ItemStack itemStack, Level level, LivingEntity entity, CallbackInfoReturnable<ItemStack> cir) {
         if (entity instanceof Player player) {
-            ConsumeItemEvent.consumeItem(player, itemStack);
+            ConsumeItemEvent.consumeItem(player, itemStack.copyWithCount(1));
         }
     }
 }
