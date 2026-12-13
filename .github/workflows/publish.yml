@@ -73,3 +73,4 @@ jobs:
             neoforge/build/libs/*.jar
           name: ${{ steps.gradle_version.outputs.VERSION_NAME }}
           tag: ${{ steps.gradle_version.outputs.VERSION_NAME }}
+          commit: ${{ github.sha }}
