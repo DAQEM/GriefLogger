@@ -24,7 +24,7 @@ public abstract class MixinArmorStand extends LivingEntity {
         super(entityType, level);
     }
 
-    @Inject(method = "interact", at = @At("RETURN"))
+    @Inject(method = "interact(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/InteractionResult;", at = @At("RETURN"))
     private void onInteractAt(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
         if ((cir.getReturnValue() == InteractionResult.SUCCESS || cir.getReturnValue() == InteractionResult.SUCCESS_SERVER) && player instanceof GriefLoggerServerPlayer glPlayer) {
             Identifier entityLocation = EntityType.getKey(this.getType());
