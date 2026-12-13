@@ -1,10 +1,9 @@
-package com.daqem.grieflogger.mixin;
+package com.daqem.grieflogger.fabric.mixin;
 
 import com.daqem.grieflogger.event.item.BreakItemEvent;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +17,7 @@ import java.util.function.Consumer;
 public class MixinItemStack {
 
     @Inject(at = @At(value = "HEAD"), method = "hurtAndBreak(ILnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerPlayer;Ljava/util/function/Consumer;)V")
-    private void hurtAndBreak(int amount, ServerLevel level, ServerPlayer player, Consumer<Item> onBreak, CallbackInfo ci) {
+    private void hurtAndBreak(int amount, ServerLevel level, ServerPlayer player, Consumer<ItemStack> onBreak, CallbackInfo ci) {
         ItemStack itemStack = (ItemStack) (Object) this;
         if (itemStack.isDamageableItem()) {
             if (player == null || !player.hasInfiniteMaterials()) {

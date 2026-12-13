@@ -14,6 +14,7 @@ import com.daqem.grieflogger.model.history.IHistory;
 import com.daqem.grieflogger.player.GriefLoggerServerPlayer;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -84,7 +85,7 @@ public abstract class MixinServerPlayer extends Player implements GriefLoggerSer
         grieflogger$pages.addAll(pages);
     }
 
-    @Inject(at = @At("HEAD"), method = "openMenu")
+    @Inject(at = @At("HEAD"), method = "openMenu(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;")
     public void openMenu(MenuProvider provider, CallbackInfoReturnable<OptionalInt> cir) {
         Optional<BaseContainerBlockEntity> container = ContainerHandler.getContainer(provider);
         if (container.isPresent()) {
@@ -104,7 +105,7 @@ public abstract class MixinServerPlayer extends Player implements GriefLoggerSer
         }
     }
 
-    @Inject(at = @At("HEAD"), method = "tick")
+    @Inject(at = @At("HEAD"), method = "tick()V")
     public void grieflogger$tick(CallbackInfo ci) {
         if (!grieflogger$itemQueue.isEmpty()) {
             Services.ITEM.insertMap(getUUID(), level(), blockPosition(), new HashMap<>(grieflogger$itemQueue));
@@ -112,8 +113,8 @@ public abstract class MixinServerPlayer extends Player implements GriefLoggerSer
         }
     }
 
-    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("RETURN"))
-    private void drop(ItemStack itemStack, boolean bl, boolean bl2, CallbackInfoReturnable<ItemEntity> cir) {
+    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/util/Prediction;)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("RETURN"))
+    private void drop(ItemStack itemStack, boolean thrownFromHand, Prediction prediction, CallbackInfoReturnable<ItemEntity> cir) {
         if (cir.getReturnValue() != null) {
             DropItemEvent.onDropItem(this, cir.getReturnValue());
         }

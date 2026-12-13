@@ -1,12 +1,13 @@
 {
   "required": true,
   "package": "com.daqem.grieflogger.neoforge.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "minVersion": "0.8",
   "client": [
   ],
   "mixins": [
-    "MixinBucketItem"
+    "MixinBucketItem",
+    "MixinItemStack"
   ],
   "injectors": {
     "defaultRequire": 1
