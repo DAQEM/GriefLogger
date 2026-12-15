@@ -7,7 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -26,8 +26,8 @@ public class SimpleItemStack {
         this(itemStack.getItem(), itemStack.getCount(), itemStack.getComponentsPatch());
     }
 
-    public SimpleItemStack(Identifier itemLocation, int count, DataComponentPatch tag) {
-        this.item = BuiltInRegistries.ITEM.getValue(itemLocation);
+    public SimpleItemStack(ResourceLocation itemLocation, int count, DataComponentPatch tag) {
+        this.item = BuiltInRegistries.ITEM.get(itemLocation);
         this.count = count;
         this.tag = tag;
     }

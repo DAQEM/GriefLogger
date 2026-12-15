@@ -1,16 +1,20 @@
 plugins {
     id 'multiloader-loader'
-    id 'net.fabricmc.fabric-loom'
+    id 'net.fabricmc.fabric-loom-remap'
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    mappings loom.layered {
+        officialMojangMappings()
+        parchment("org.parchmentmc.data:parchment-${parchment_minecraft}:${parchment_version}@zip")
+    }
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
 
-    implementation "com.daqem.knot:knot-fabric:${project.knot_version}"
-    implementation "com.daqem.uilib:uilib-fabric:${project.uilib_version}"
-    implementation "com.daqem.yamlconfig:yamlconfig-fabric:${project.yamlconfig_version}"
+    modImplementation "com.daqem.knot:knot-fabric:${project.knot_version}"
+    modImplementation "com.daqem.uilib:uilib-fabric:${project.uilib_version}"
+    modImplementation "com.daqem.yamlconfig:yamlconfig-fabric:${project.yamlconfig_version}"
 
     implementation "org.xerial:sqlite-jdbc:${project.sqlite_version}"
     shadowBundle "org.xerial:sqlite-jdbc:${project.sqlite_version}"
@@ -22,10 +26,45 @@ dependencies {
 apply from: rootProject.file("gradle/scripts/publishing.gradle")
 apply from: rootProject.file("gradle/scripts/maven-publishing.gradle")
 
+// Loom only looks for mixin configs in the resources of this source set when it adds the refmap.
+sourceSets {
+    main {
+        resources {
+            srcDir project(':common').file('src/main/resources')
+        }
+    }
+}
+
+// The common resources are now added by both the source set and multiloader-loader.
+tasks.withType(AbstractCopyTask).matching { it.name in ['processResources', 'sourcesJar'] }.configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// The shaded jar still uses Mojang names, so it is only the input for remapJar, which builds the published jar.
+tasks.named('shadowJar') {
+    archiveClassifier = 'dev-shadow'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+
+tasks.named('remapJar') {
+    dependsOn tasks.named('shadowJar')
+    inputFile.set(tasks.named('shadowJar').flatMap { it.archiveFile })
+}
+
+publishedJar.set(tasks.named('remapJar').flatMap { it.archiveFile })
+
+shadow {
+    addShadowVariantIntoJavaComponent = false
+}
+
 loom {
     def aw = project(':common').file("src/main/resources/${mod_id}.accesswidener")
     if (aw.exists()) {
         accessWidenerPath.set(aw)
+    }
+    mixin {
+        useLegacyMixinAp = true
+        defaultRefmapName.set("${mod_id}.refmap.json")
     }
     runs {
         client {

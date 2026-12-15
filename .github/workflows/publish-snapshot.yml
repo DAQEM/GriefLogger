@@ -1,0 +1,52 @@
+name: Publish Snapshot
+
+on:
+  push:
+    branches: [ "1.21.1-snapshot" ]
+
+permissions:
+  contents: read
+
+jobs:
+  publish-snapshot:
+
+    runs-on: ubuntu-latest
+
+    env:
+      MAVEN_USER: ${{ secrets.MAVEN_USER }}
+      MAVEN_PASS: ${{ secrets.MAVEN_PASS }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v3
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.13'
+
+      - name: Grant Permissions
+        run: |
+          chmod +x gradlew
+          chmod +x relocate_natives/prepare.sh
+
+      - name: Verify Snapshot Version
+        run: |
+          VERSION_NAME="$(./gradlew -q :common:printVersionName --no-daemon)"
+          echo "Version: $VERSION_NAME"
+          if [[ "$VERSION_NAME" != *-PR* ]]; then
+            echo "::error::$VERSION_NAME is not a -PR version, refusing to publish it as a snapshot"
+            exit 1
+          fi
+
+      - name: Build Jars
+        run: ./gradlew build --no-daemon
+
+      - name: Publish to DAQEM Maven Snapshots
+        run: ./gradlew publish --no-daemon

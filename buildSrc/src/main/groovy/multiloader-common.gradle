@@ -24,9 +24,26 @@ repositories {
         }
         filter { includeGroupAndSubgroups('org.spongepowered') }
     }
+    exclusiveContent {
+        forRepositories(
+                maven {
+                    name = 'ParchmentMC'
+                    url = 'https://maven.parchmentmc.org/'
+                },
+                maven {
+                    name = 'NeoForge'
+                    url = 'https://maven.neoforged.net/releases'
+                }
+        )
+        filter { includeGroup('org.parchmentmc.data') }
+    }
     maven {
-        name = 'DAQEM'
+        name = 'DAQEM Releases'
         url = 'https://maven.daqem.com/releases'
+    }
+    maven {
+        name = 'DAQEM Snapshots'
+        url = 'https://maven.daqem.com/snapshots'
     }
 }
 
@@ -65,6 +82,7 @@ processResources {
             "mod_website"             : project.mod_website,
             "mod_repository"          : project.mod_repository,
             "minecraft_version"       : project.minecraft_version,
+            "java_version"            : project.java_version,
             "fabric_version"          : project.fabric_version,
             "fabric_loader_version"   : project.fabric_loader_version,
             "neoforge_version"        : project.neoforge_version,

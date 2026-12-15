@@ -4,12 +4,11 @@ import com.daqem.grieflogger.GriefLogger;
 import com.daqem.grieflogger.command.page.Page;
 import com.daqem.grieflogger.player.GriefLoggerServerPlayer;
 import com.daqem.knot.Knot;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.PermissionLevel;
 
 import java.util.List;
 
@@ -18,9 +17,9 @@ public class PageCommand implements ICommand {
     @Override
     public LiteralArgumentBuilder<CommandSourceStack> getCommand() {
         return Commands.literal("page")
-                .requires(Knot.PERMISSIONS.require("grieflogger.command.page", PermissionLevel.GAMEMASTERS))
-                .then(Commands.argument("page", IntegerArgument.integer())
-                        .executes(context -> page(context.getSource(), IntegerArgument.getInteger(context, "page"))));
+                .requires(Knot.PERMISSIONS.require("grieflogger.command.page", Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("page", IntegerArgumentType.integer())
+                        .executes(context -> page(context.getSource(), IntegerArgumentType.getInteger(context, "page"))));
     }
 
     private static int page(CommandSourceStack source, int page) {

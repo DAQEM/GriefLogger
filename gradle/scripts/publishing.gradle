@@ -2,7 +2,8 @@ apply plugin: "me.modmuss50.mod-publish-plugin"
 
 publishMods {
     def capitalizedProjectName = project.name == "fabric" ? "Fabric" : "NeoForge"
-    file = shadowJar.archiveFile
+    // Fabric ships the shaded jar remapped to intermediary, NeoForge runs on Mojang mappings and ships the shaded jar.
+    file = project.name == "fabric" ? remapJar.archiveFile : tasks.shadowJar.archiveFile
     displayName = "${project.mod_name} ${capitalizedProjectName} ${project.minecraft_version} - ${project.version}"
     version = project.version
     changelog = rootProject.file("changelog.md").exists() ? rootProject.file("changelog.md").text : "No changelog provided."
@@ -16,7 +17,7 @@ publishMods {
             projectId = rootProject.curse_forge_project_id
 
             minecraftVersionList(rootProject.supported_minecraft_versions)
-            javaVersions.add(JavaVersion.VERSION_25)
+            javaVersions.add(JavaVersion.VERSION_21)
 
             client = true
             server = true
