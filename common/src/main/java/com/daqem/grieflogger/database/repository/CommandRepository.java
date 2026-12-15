@@ -40,7 +40,7 @@ public class CommandRepository extends Repository {
         if (database.getDialect() instanceof MySQLDialect) {
             sql = "ALTER TABLE commands ADD INDEX coordinates (x, y, z);";
         } else {
-            sql = "CREATE INDEX IF NOT EXISTS coordinates ON commands (x, y, z);";
+            sql = "CREATE INDEX IF NOT EXISTS commands_coordinates ON commands (x, y, z);";
         }
         database.execute(sql, false);
     }

@@ -66,7 +66,7 @@ public class ContainerRepository extends Repository {
         if (database.getDialect() instanceof MySQLDialect) {
             sql = "ALTER TABLE containers ADD INDEX coordinates (x, y, z);";
         } else {
-            sql = "CREATE INDEX IF NOT EXISTS coordinates ON containers (x, y, z);";
+            sql = "CREATE INDEX IF NOT EXISTS containers_coordinates ON containers (x, y, z);";
         }
         database.execute(sql, false);
     }

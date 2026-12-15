@@ -12,6 +12,7 @@ import com.daqem.grieflogger.model.action.IAction;
 import com.daqem.grieflogger.model.action.ItemAction;
 
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
@@ -20,14 +21,18 @@ import net.minecraft.resources.ResourceLocation;
 public class ItemHistory extends History {
 
     protected final SimpleItemStack itemStack;
+    private final String material;
 
     public ItemHistory(long time, String name, String uuid, int x, int y, int z, String material, DataComponentPatch data, int amount, int action) {
-        this(new Time(time), new User(name, UUID.fromString(uuid)), new BlockPosition(x, y, z), new SimpleItemStack(ResourceLocation.parse(material), amount, data), ItemAction.fromId(action));
+        super(new Time(time), new User(name, UUID.fromString(uuid)), new BlockPosition(x, y, z), ItemAction.fromId(action));
+        this.itemStack = new SimpleItemStack(ResourceLocation.parse(material), amount, data);
+        this.material = material;
     }
 
     public ItemHistory(Time time, User user, BlockPosition position, SimpleItemStack itemStack, IAction action) {
         super(time, user, position, action);
         this.itemStack = itemStack;
+        this.material = BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString();
     }
 
     public SimpleItemStack getItemStack() {
@@ -46,6 +51,15 @@ public class ItemHistory extends History {
 
     @Override
     public Component getMaterialComponent() {
+        // The item does not exist anymore, for example because its mod was removed. An empty stack cannot be sent to the player.
+        if (this.itemStack.isEmpty()) {
+            MutableComponent unknownComponent = GriefLogger.themedLiteral(this.material.replace("minecraft:", ""));
+            return unknownComponent
+                    .withStyle(unknownComponent
+                            .getStyle()
+                            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(this.material))));
+        }
+
         MutableComponent mutableComponent = GriefLogger.themedLiteral(LanguageManager.getString(this.itemStack.getItem().getDescriptionId()));
         return mutableComponent
                 .withStyle(mutableComponent

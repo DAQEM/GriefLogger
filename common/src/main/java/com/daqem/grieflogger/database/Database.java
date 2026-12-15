@@ -26,7 +26,8 @@ public class Database {
     private Connection connection;
     public final IQueue queue;
     public final IQueue batchQueue;
-    private IDatabaseDialect dialect;
+    // Has a value before the connection exists, so logging without a database does nothing instead of failing.
+    private IDatabaseDialect dialect = new SQLiteDialect();
     private final Object lock = new Object();
 
     public Database() {
@@ -169,6 +170,10 @@ public class Database {
                 }
             }
         }
+    }
+
+    public boolean isConnected() {
+        return connection != null;
     }
 
     public IDatabaseDialect getDialect() {

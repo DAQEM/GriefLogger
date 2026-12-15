@@ -132,6 +132,13 @@ shadowJar {
 
     relocate "com.mysql", "gl_mysql"
 
+    // MySQL uses protobuf. Only the classes are needed, not the schema files.
+    relocate "com.google.protobuf", "gl_protobuf"
+    exclude "google/protobuf/**"
+
+    // The drivers are loaded by name. Listing them as services would let other mods connect through the MySQL driver.
+    exclude "META-INF/services/java.sql.Driver"
+
     configurations = [project.configurations.shadowBundle]
     archiveClassifier = ""
 
@@ -148,6 +155,8 @@ tasks.register('verifyShadedSqlite', Exec) {
     inputs.file(publishedJar)
 
     workingDir temporaryDir
+    // The directory is made while configuring, so a clean in the same build removes it again.
+    doFirst { workingDir.mkdirs() }
     commandLine javaToolchains.launcherFor(java.toolchain).get().executablePath,
             '--enable-native-access=ALL-UNNAMED'
     argumentProviders.add({
