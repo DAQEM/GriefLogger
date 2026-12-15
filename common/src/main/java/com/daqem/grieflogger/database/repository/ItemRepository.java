@@ -25,7 +25,7 @@ import com.daqem.grieflogger.model.action.ItemAction;
 import com.daqem.grieflogger.model.history.ItemHistory;
 
 import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 public class ItemRepository extends Repository {
@@ -85,7 +85,7 @@ public class ItemRepository extends Repository {
                 "SELECT id FROM materials WHERE name = ?" +
                 "), ?, ?, ?);";
 
-        Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
+        ResourceLocation itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
         database.queue.add(connection -> {
             try (PreparedStatement materialStatement = connection.prepareStatement(materialQuery)) {
                 materialStatement.setString(1, itemLocation.toString().replace("minecraft:", ""));
@@ -94,7 +94,7 @@ public class ItemRepository extends Repository {
             try (PreparedStatement preparedStatement = connection.prepareStatement(itemQuery)) {
                 preparedStatement.setLong(1, time);
                 preparedStatement.setString(2, userUuid);
-                preparedStatement.setString(3, level.dimension().identifier().toString());
+                preparedStatement.setString(3, level.dimension().location().toString());
                 preparedStatement.setInt(4, x);
                 preparedStatement.setInt(5, y);
                 preparedStatement.setInt(6, z);
@@ -128,13 +128,13 @@ public class ItemRepository extends Repository {
                         if (item.isEmpty()) {
                             continue;
                         }
-                        Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
+                        ResourceLocation itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
                         materialStatement.setString(1, itemLocation.toString().replace("minecraft:", ""));
                         materialStatement.addBatch();
 
                         itemStatement.setLong(1, time);
                         itemStatement.setString(2, userUuid);
-                        itemStatement.setString(3, level.dimension().identifier().toString());
+                        itemStatement.setString(3, level.dimension().location().toString());
                         itemStatement.setInt(4, x);
                         itemStatement.setInt(5, y);
                         itemStatement.setInt(6, z);
@@ -191,7 +191,7 @@ public class ItemRepository extends Repository {
                 """.formatted(actions, users, includeMaterials, excludeMaterials);
 
         try (PreparedStatement preparedStatement = database.prepareStatement(query)) {
-            preparedStatement.setString(1, level.dimension().identifier().toString());
+            preparedStatement.setString(1, level.dimension().location().toString());
             preparedStatement.setLong(2, filterList.getTime());
 
             if (actions == null || actions.isEmpty()) {

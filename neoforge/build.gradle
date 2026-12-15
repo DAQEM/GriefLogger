@@ -25,6 +25,10 @@ neoForge {
     if (at.exists()) {
         accessTransformers.from(at.absolutePath)
     }
+    parchment {
+        minecraftVersion = parchment_minecraft
+        mappingsVersion = parchment_version
+    }
     runs {
         configureEach {
             systemProperty('neoforge.enabledGameTestNamespaces', mod_id)
@@ -35,7 +39,7 @@ neoForge {
             gameDirectory = this.mkdir(this.file("runs/client"))
         }
         data {
-            clientData()
+            data()
             gameDirectory = this.mkdir(this.file("runs/data"))
             // DataGen can be run by - "./gradlew :neoforge:runData" in Terminal.
             // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
@@ -54,7 +58,46 @@ neoForge {
     }
 }
 
+// NeoForge 21.1 only loads mods from the classpath, so the development runs need the plain libraries listed here.
+// This configuration only exists once the NeoForge version is set.
+dependencies {
+    additionalRuntimeClasspath "org.xerial:sqlite-jdbc:${project.sqlite_version}"
+    additionalRuntimeClasspath "com.mysql:mysql-connector-j:${project.mysql_version}"
+}
+
 sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// The org.sqlite classes of common only replace classes of the shaded SQLite library. In a development run they would
+// split a package between the mod and that library, which the module system of NeoForge 21.1 refuses to load.
+sourceSets {
+    sqliteOverrides {
+        java {
+            srcDir project(':common').file('src/main/java')
+            include 'org/sqlite/**'
+        }
+    }
+}
+
+tasks.named('compileJava') {
+    exclude 'org/sqlite/**'
+}
+
+tasks.named('shadowJar') {
+    from sourceSets.sqliteOverrides.output
+}
+
+// The plain and the shaded jar would otherwise both be written to the same file. Only the shaded jar is published.
+tasks.named('jar') {
+    archiveClassifier = 'dev'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+
+['apiElements', 'runtimeElements'].each { variant ->
+    configurations.named(variant) {
+        outgoing.artifacts.clear()
+        outgoing.artifact(tasks.named('shadowJar'))
+    }
+}
 
 // Implement mcgradleconventions loader attribute
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)

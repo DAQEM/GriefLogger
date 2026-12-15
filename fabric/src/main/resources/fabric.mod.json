@@ -25,8 +25,10 @@
     "grieflogger-fabric.mixins.json"
   ],
   "depends": {
+    "fabricloader": ">=0.16.10",
     "fabric-api": ">=${fabric_version}",
-    "minecraft": ">=${minecraft_version}",
+    "minecraft": "${minecraft_version}",
+    "java": ">=${java_version}",
     "knot": ">=${knot_version}",
     "yamlconfig": ">=${yamlconfig_version}"
   }

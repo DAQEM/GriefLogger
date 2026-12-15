@@ -5,7 +5,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.server.permissions.PermissionLevel;
 
 public class GriefLoggerCommand {
 
@@ -20,7 +19,7 @@ public class GriefLoggerCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> commandWithPrefix(String prefix) {
         return Commands.literal(prefix)
-                .requires(Knot.PERMISSIONS.require("grieflogger.command", PermissionLevel.GAMEMASTERS))
+                .requires(Knot.PERMISSIONS.require("grieflogger.command", Commands.LEVEL_GAMEMASTERS))
                 .then(INSPECT.getCommand())
                 .then(LOOKUP.getCommand())
                 .then(PAGE.getCommand());

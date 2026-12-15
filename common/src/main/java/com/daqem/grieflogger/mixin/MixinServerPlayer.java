@@ -13,8 +13,8 @@ import com.daqem.grieflogger.model.action.ItemAction;
 import com.daqem.grieflogger.model.history.IHistory;
 import com.daqem.grieflogger.player.GriefLoggerServerPlayer;
 import com.mojang.authlib.GameProfile;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Prediction;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -42,8 +42,8 @@ public abstract class MixinServerPlayer extends Player implements GriefLoggerSer
     @Unique
     private final List<Page> grieflogger$pages = new ArrayList<>();
 
-    public MixinServerPlayer(Level level, GameProfile gameProfile) {
-        super(level, gameProfile);
+    public MixinServerPlayer(Level level, BlockPos pos, float yRot, GameProfile gameProfile) {
+        super(level, pos, yRot, gameProfile);
     }
 
     @Unique
@@ -113,8 +113,8 @@ public abstract class MixinServerPlayer extends Player implements GriefLoggerSer
         }
     }
 
-    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/util/Prediction;)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("RETURN"))
-    private void drop(ItemStack itemStack, boolean thrownFromHand, Prediction prediction, CallbackInfoReturnable<ItemEntity> cir) {
+    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("RETURN"))
+    private void drop(ItemStack itemStack, boolean dropAround, boolean traceItem, CallbackInfoReturnable<ItemEntity> cir) {
         if (cir.getReturnValue() != null) {
             DropItemEvent.onDropItem(this, cir.getReturnValue());
         }

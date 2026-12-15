@@ -140,16 +140,19 @@ shadowJar {
 
 assemble.dependsOn shadowJar
 
+// The jar that players get. Fabric replaces it with the shaded jar remapped to intermediary.
+ext.publishedJar = objects.fileProperty().convention(tasks.named('shadowJar').flatMap { it.archiveFile })
+
 // Loads the relocated SQLite natives from the published jar, on the OS that runs the build.
 tasks.register('verifyShadedSqlite', Exec) {
-    // Both tasks write the same file.
-    dependsOn jar, shadowJar
+    inputs.file(publishedJar)
 
     workingDir temporaryDir
     commandLine javaToolchains.launcherFor(java.toolchain).get().executablePath,
-            '--enable-native-access=ALL-UNNAMED',
-            '-cp', shadowJar.archiveFile.get().asFile,
-            rootProject.file('gradle/scripts/VerifyShadedSqlite.java')
+            '--enable-native-access=ALL-UNNAMED'
+    argumentProviders.add({
+        ['-cp', publishedJar.get().asFile.path, rootProject.file('gradle/scripts/VerifyShadedSqlite.java').path]
+    } as CommandLineArgumentProvider)
 }
 
 check.dependsOn verifyShadedSqlite

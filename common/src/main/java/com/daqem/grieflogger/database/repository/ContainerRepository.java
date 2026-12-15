@@ -26,7 +26,7 @@ import com.daqem.grieflogger.model.history.ContainerHistory;
 import com.daqem.grieflogger.model.history.IHistory;
 
 import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 public class ContainerRepository extends Repository {
@@ -87,7 +87,7 @@ public class ContainerRepository extends Repository {
                 "SELECT id FROM materials WHERE name = ?" +
                 "), ?, ?, ?);";
 
-        Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
+        ResourceLocation itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
         database.queue.add(connection -> {
             try (PreparedStatement materialStatement = connection.prepareStatement(insertMaterialQuery)) {
                 materialStatement.setString(1, itemLocation.toString().replace("minecraft:", ""));
@@ -96,7 +96,7 @@ public class ContainerRepository extends Repository {
             try (PreparedStatement itemStatement = connection.prepareStatement(insertItemQuery)) {
                 itemStatement.setLong(1, time);
                 itemStatement.setString(2, userUuid);
-                itemStatement.setString(3, level.dimension().identifier().toString());
+                itemStatement.setString(3, level.dimension().location().toString());
                 itemStatement.setInt(4, x);
                 itemStatement.setInt(5, y);
                 itemStatement.setInt(6, z);
@@ -129,13 +129,13 @@ public class ContainerRepository extends Repository {
                     if (item.isEmpty()) {
                         continue;
                     }
-                    Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
+                    ResourceLocation itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
                     materialStatement.setString(1, itemLocation.toString().replace("minecraft:", ""));
                     materialStatement.addBatch();
 
                     itemStatement.setLong(1, time);
                     itemStatement.setString(2, userUuid);
-                    itemStatement.setString(3, level.dimension().identifier().toString());
+                    itemStatement.setString(3, level.dimension().location().toString());
                     itemStatement.setInt(4, x);
                     itemStatement.setInt(5, y);
                     itemStatement.setInt(6, z);
@@ -172,13 +172,13 @@ public class ContainerRepository extends Repository {
                         if (item.isEmpty()) {
                             continue;
                         }
-                        Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
+                        ResourceLocation itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
                         materialStatement.setString(1, itemLocation.toString().replace("minecraft:", ""));
                         materialStatement.addBatch();
 
                         itemStatement.setLong(1, time);
                         itemStatement.setString(2, userUuid);
-                        itemStatement.setString(3, level.dimension().identifier().toString());
+                        itemStatement.setString(3, level.dimension().location().toString());
                         itemStatement.setInt(4, x);
                         itemStatement.setInt(5, y);
                         itemStatement.setInt(6, z);
@@ -224,7 +224,7 @@ public class ContainerRepository extends Repository {
                 """;
 
         try (PreparedStatement preparedStatement = database.prepareStatement(query)) {
-            preparedStatement.setString(1, level.dimension().identifier().toString());
+            preparedStatement.setString(1, level.dimension().location().toString());
             preparedStatement.setInt(2, x);
             preparedStatement.setInt(3, y);
             preparedStatement.setInt(4, z);
@@ -266,7 +266,7 @@ public class ContainerRepository extends Repository {
                 """;
 
         try (PreparedStatement preparedStatement = database.prepareStatement(query)) {
-            preparedStatement.setString(1, level.dimension().identifier().toString());
+            preparedStatement.setString(1, level.dimension().location().toString());
             preparedStatement.setInt(2, x);
             preparedStatement.setInt(3, x2);
             preparedStatement.setInt(4, y);
@@ -322,7 +322,7 @@ public class ContainerRepository extends Repository {
                 """.formatted(actions, users, includeMaterials, excludeMaterials);
 
         try (PreparedStatement preparedStatement = database.prepareStatement(query)) {
-            preparedStatement.setString(1, level.dimension().identifier().toString());
+            preparedStatement.setString(1, level.dimension().location().toString());
             preparedStatement.setLong(2, filterList.getTime());
 
             if (actions == null || actions.isEmpty()) {

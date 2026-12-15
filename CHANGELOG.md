@@ -4,6 +4,24 @@ All notable changes to GriefLogger are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [9.1.0-PR1] - 2026-12-15
+
+### Changed
+- Backported GriefLogger from Minecraft 26.4 to Minecraft 1.21.1 across Fabric and NeoForge:
+  - Updated dependencies to Fabric API `0.116.19+1.21.1`, NeoForge `21.1.268`, and NeoForm `1.21.1-20240808.144430`, with Parchment `2024.11.17` parameter names.
+  - Updated the build to Java 21 and Fabric Loom `1.17.21` (`net.fabricmc.fabric-loom-remap`).
+  - Updated DAQEM library dependencies to Knot `9.2.0-PR1`, UILib `9.1.0-PR2`, and YAMLConfig `9.1.0-PR2`.
+  - Updated `supported_minecraft_versions` to `1.21.1` and the GitHub Actions branch triggers (`publish.yml` → `1.21.1`, `test.yml` → `1.21.1-dev`), and added `publish-snapshot.yml` for the `1.21.1-snapshot` branch.
+- The Fabric jar is now the shaded jar remapped to intermediary, with a mixin refmap. The check that loads the relocated SQLite natives runs on that jar.
+- The NeoForge `jar` and `shadowJar` tasks no longer write to the same file, so the shaded jar is always the one that is published.
+- NeoForge development runs add the SQLite and MySQL drivers as libraries, and the `org.sqlite` overrides only go into the shaded jar, because NeoForge 21.1 rejects packages that are split between a mod and a library.
+- Moved the mixins to their Minecraft 1.21.1 targets:
+  - Explosions are logged from `Explosion#finalizeExplosion`, because `ServerExplosion` does not exist.
+  - Potions, milk buckets and ominous bottles have their own `finishUsingItem`, so the consume mixin also targets those items.
+  - Death drops go through `ServerPlayer#drop`, so the separate `LivingEntity` mixin is removed.
+  - The armor stand mixin targets `interactAt`, and the NeoForge item break mixin targets the `LivingEntity` overload of `hurtAndBreak`.
+- Commands use Brigadier's argument types and operator levels (`Commands.LEVEL_GAMEMASTERS`) again.
+
 ## [23.1.0] - 2026-12-13
 
 ### Added

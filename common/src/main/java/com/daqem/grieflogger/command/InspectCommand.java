@@ -6,14 +6,13 @@ import com.daqem.knot.Knot;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.server.permissions.PermissionLevel;
 
 public class InspectCommand implements ICommand {
 
     @Override
     public LiteralArgumentBuilder<CommandSourceStack> getCommand() {
         return Commands.literal("inspect")
-                .requires(Knot.PERMISSIONS.require("grieflogger.command.inspect", PermissionLevel.GAMEMASTERS))
+                .requires(Knot.PERMISSIONS.require("grieflogger.command.inspect", Commands.LEVEL_GAMEMASTERS))
                 .executes(context -> inspect(context.getSource()));
     }
 

@@ -3,7 +3,7 @@ package com.daqem.grieflogger.mixin;
 import com.daqem.grieflogger.database.service.Services;
 import com.daqem.grieflogger.model.action.BlockAction;
 import com.daqem.grieflogger.player.GriefLoggerServerPlayer;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
@@ -24,13 +24,13 @@ public abstract class MixinArmorStand extends LivingEntity {
         super(entityType, level);
     }
 
-    @Inject(method = "interact(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/InteractionResult;", at = @At("RETURN"))
-    private void onInteractAt(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
-        if ((cir.getReturnValue() == InteractionResult.SUCCESS || cir.getReturnValue() == InteractionResult.SUCCESS_SERVER) && player instanceof GriefLoggerServerPlayer glPlayer) {
-            Identifier entityLocation = EntityType.getKey(this.getType());
+    @Inject(method = "interactAt(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;", at = @At("RETURN"))
+    private void onInteractAt(Player player, Vec3 location, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        if (cir.getReturnValue() == InteractionResult.SUCCESS && player instanceof GriefLoggerServerPlayer glPlayer) {
+            ResourceLocation entityLocation = EntityType.getKey(this.getType());
             Services.BLOCK.insertEntity(
                     glPlayer.grieflogger$asServerPlayer().getUUID(),
-                    this.level().dimension().identifier().toString(),
+                    this.level().dimension().location().toString(),
                     this.blockPosition(),
                     entityLocation.toString(),
                     BlockAction.INTERACT_ENTITY
