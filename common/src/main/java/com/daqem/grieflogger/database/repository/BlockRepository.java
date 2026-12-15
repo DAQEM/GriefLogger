@@ -50,6 +50,7 @@ public class BlockRepository extends Repository {
         if (database.getDialect() instanceof MySQLDialect) {
             sql = "ALTER TABLE blocks ADD INDEX coordinates (x, y, z);";
         } else {
+            // SQLite shares index names between all tables. This table keeps the name that existing databases already use.
             sql = "CREATE INDEX IF NOT EXISTS coordinates ON blocks (x, y, z);";
         }
         database.execute(sql, false);

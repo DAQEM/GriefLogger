@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 public class GriefLogger {
     public static final String MOD_ID = "grieflogger";
     public static final Logger LOGGER = LogUtils.getLogger();
-    private static Database DATABASE;
+    private static final Database DATABASE = new Database();
 
     public static void init() {
         initConfigs();
@@ -63,7 +63,6 @@ public class GriefLogger {
         LOGGER.info("Preparing GriefLogger database...");
         long start = System.currentTimeMillis();
         try {
-            DATABASE = new Database();
             boolean connected = DATABASE.createConnection();
             if (!connected) {
                 LOGGER.error("Failed to connect to database, disabling GriefLogger...");

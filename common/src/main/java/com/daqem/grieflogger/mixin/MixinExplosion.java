@@ -31,14 +31,18 @@ public abstract class MixinExplosion {
 
     @Shadow public abstract @Nullable LivingEntity getIndirectSourceEntity();
 
-    @Shadow public abstract boolean interactsWithBlocks();
+    @Shadow public abstract Explosion.BlockInteraction getBlockInteraction();
 
     @Shadow public abstract List<BlockPos> getToBlow();
 
     // Runs after the entities are hurt and before the blocks are destroyed, on both sides.
     @Inject(method = "finalizeExplosion(Z)V", at = @At("HEAD"))
     private void onFinalizeExplosion(boolean spawnParticles, CallbackInfo ci) {
-        if (this.level.isClientSide() || !this.interactsWithBlocks()) return;
+        if (this.level.isClientSide()) return;
+
+        // The other interactions keep the blocks, or only trigger them, like wind charges do.
+        Explosion.BlockInteraction interaction = this.getBlockInteraction();
+        if (interaction != Explosion.BlockInteraction.DESTROY && interaction != Explosion.BlockInteraction.DESTROY_WITH_DECAY) return;
 
         // actor = Who to blame (Player or the Mob itself)
         Entity actor = this.getIndirectSourceEntity();

@@ -21,7 +21,10 @@ public class Queue implements IQueue {
 
     @Override
     public void add(SqlTask task) {
-        this.queue.add(task);
+        // Nothing empties the queue when the database could not be opened.
+        if (this.database.isConnected()) {
+            this.queue.add(task);
+        }
     }
 
     @Override

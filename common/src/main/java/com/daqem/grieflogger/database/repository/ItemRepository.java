@@ -65,7 +65,7 @@ public class ItemRepository extends Repository {
         if (database.getDialect() instanceof MySQLDialect) {
             sql = "ALTER TABLE items ADD INDEX coordinates (x, y, z);";
         } else {
-            sql = "CREATE INDEX IF NOT EXISTS coordinates ON items (x, y, z);";
+            sql = "CREATE INDEX IF NOT EXISTS items_coordinates ON items (x, y, z);";
         }
         database.execute(sql, false);
     }

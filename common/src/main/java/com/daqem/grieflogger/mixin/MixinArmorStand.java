@@ -26,7 +26,8 @@ public abstract class MixinArmorStand extends LivingEntity {
 
     @Inject(method = "interactAt(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;", at = @At("RETURN"))
     private void onInteractAt(Player player, Vec3 location, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
-        if (cir.getReturnValue() == InteractionResult.SUCCESS && player instanceof GriefLoggerServerPlayer glPlayer) {
+        // A spectator also gets a success, but does not change the armor stand.
+        if (cir.getReturnValue() == InteractionResult.SUCCESS && !player.isSpectator() && player instanceof GriefLoggerServerPlayer glPlayer) {
             ResourceLocation entityLocation = EntityType.getKey(this.getType());
             Services.BLOCK.insertEntity(
                     glPlayer.grieflogger$asServerPlayer().getUUID(),

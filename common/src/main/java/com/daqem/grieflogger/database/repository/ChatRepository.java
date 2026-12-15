@@ -40,7 +40,7 @@ public class ChatRepository extends Repository {
         if (database.getDialect() instanceof MySQLDialect) {
             sql = "ALTER TABLE chats ADD INDEX coordinates (x, y, z);";
         } else {
-            sql = "CREATE INDEX IF NOT EXISTS coordinates ON chats (x, y, z);";
+            sql = "CREATE INDEX IF NOT EXISTS chats_coordinates ON chats (x, y, z);";
         }
         database.execute(sql, false);
     }

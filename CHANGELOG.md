@@ -4,6 +4,22 @@ All notable changes to GriefLogger are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [9.1.0-PR2] - 2026-12-15
+
+### Changed
+- Updated Knot to `9.2.0-PR2` and YAMLConfig to `9.1.0-PR3`.
+- GriefLogger only loads on dedicated servers. The Fabric mod is marked as server-only, all mixins are server mixins, and NeoForge clients no longer need Knot for it.
+- The protobuf classes of the MySQL driver are relocated to `gl_protobuf`, so they cannot conflict with other mods. The jars no longer register the database drivers as services, because that would let other mods connect through them.
+
+### Fixed
+- Chats, commands, containers, items and sessions now get their coordinate index in SQLite. All tables used the same index name, so only blocks had one. Existing databases get the missing indexes on the next start.
+- Playing in singleplayer with GriefLogger installed no longer runs its logging without a database. A server that cannot open its database no longer collects log entries in memory.
+- Breaking an item on Fabric is logged correctly with Unbreaking, and the durability advancement trigger only fires once per hit.
+- Wind charges and other explosions that only trigger blocks are no longer logged as breaking them.
+- Looking up an item from a removed mod shows its id, instead of a message that cannot be sent to the player.
+- Using a goat horn or a brush is no longer logged as consuming it, and spectators clicking an armor stand are no longer logged.
+- `./gradlew clean build` works as one command again.
+
 ## [9.1.0-PR1] - 2026-12-15
 
 ### Changed
