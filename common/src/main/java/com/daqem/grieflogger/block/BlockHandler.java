@@ -31,11 +31,9 @@ public class BlockHandler {
                 || block instanceof LoomBlock
                 || block instanceof CraftingTableBlock
                 || block instanceof CartographyTableBlock
-                || block instanceof EnchantingTableBlock
+                || block instanceof EnchantmentTableBlock
                 || block instanceof SmithingTableBlock
                 || block instanceof StonecutterBlock
-                || block instanceof CrafterBlock
-                || block instanceof VaultBlock
                 || block instanceof DaylightDetectorBlock
                 || block instanceof SignBlock
                 || block instanceof LecternBlock

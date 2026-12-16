@@ -19,10 +19,13 @@ configurations {
     commonResources{
         canBeResolved = true
     }
+    // Relocated into the published jar, so these are left out of the published dependencies
     shadowBundle {
         canBeResolved = true
         canBeConsumed = false
     }
+    compileOnly.extendsFrom shadowBundle
+    runtimeClasspath.extendsFrom shadowBundle
 }
 
 dependencies {
@@ -34,6 +37,9 @@ dependencies {
     }
     commonJava project(path: ':common', configuration: 'commonJava')
     commonResources project(path: ':common', configuration: 'commonResources')
+
+    shadowBundle "org.xerial:sqlite-jdbc:${project.sqlite_version}"
+    shadowBundle "com.mysql:mysql-connector-j:${project.mysql_version}"
 }
 
 tasks.named('compileJava', JavaCompile) {
@@ -116,6 +122,10 @@ class NativeTransformer implements ResourceTransformer {
 }
 
 shadowJar {
+    from(rootProject.file('LICENSE')) {
+        rename { "${it}_${mod_name}" }
+    }
+
     relocate "org.sqlite", "gl_sqlite", {
         exclude "org/sqlite/native/**"
     }
@@ -145,10 +155,14 @@ shadowJar {
     mergeServiceFiles()
 }
 
+shadow {
+    addShadowVariantIntoJavaComponent = false
+}
+
 assemble.dependsOn shadowJar
 
-// The jar that players get. Fabric replaces it with the shaded jar remapped to intermediary.
-ext.publishedJar = objects.fileProperty().convention(tasks.named('shadowJar').flatMap { it.archiveFile })
+// The jar that players get: the shaded jar without Mojang names. Set by each loader.
+ext.publishedJar = objects.fileProperty()
 
 // Loads the relocated SQLite natives from the published jar, on the OS that runs the build.
 tasks.register('verifyShadedSqlite', Exec) {
@@ -157,8 +171,7 @@ tasks.register('verifyShadedSqlite', Exec) {
     workingDir temporaryDir
     // The directory is made while configuring, so a clean in the same build removes it again.
     doFirst { workingDir.mkdirs() }
-    commandLine javaToolchains.launcherFor(java.toolchain).get().executablePath,
-            '--enable-native-access=ALL-UNNAMED'
+    commandLine javaToolchains.launcherFor(java.toolchain).get().executablePath
     argumentProviders.add({
         ['-cp', publishedJar.get().asFile.path, rootProject.file('gradle/scripts/VerifyShadedSqlite.java').path]
     } as CommandLineArgumentProvider)

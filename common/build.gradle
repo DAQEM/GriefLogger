@@ -1,12 +1,16 @@
 plugins {
     id 'multiloader-common'
-    id 'net.neoforged.moddev'
+    id 'net.neoforged.moddev.legacyforge'
 }
 
 apply from: rootProject.file("gradle/scripts/maven-publishing.gradle")
 
-neoForge {
-    neoFormVersion = neo_form_version
+legacyForge {
+    // Vanilla mode. The jar keeps its Mojang names, because it is only ever compiled against.
+    enable {
+        mcpVersion = minecraft_version
+        obfuscateJar = false
+    }
     // Automatically enable AccessTransformers if the file exists
     def at = file('src/main/resources/META-INF/accesstransformer.cfg')
     if (at.exists()) {
@@ -19,10 +23,10 @@ neoForge {
 }
 
 dependencies {
-    compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
-    // fabric and neoforge both bundle mixinextras, so it is safe to use it in common
-    compileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
-    annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
+    compileOnly "org.spongepowered:mixin:${mixin_version}"
+    // Fabric Loader bundles MixinExtras, and Knot contains it for Forge
+    compileOnly "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
+    annotationProcessor "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
 
     implementation "com.daqem.knot:knot-common:${project.knot_version}"
     implementation "com.daqem.yamlconfig:yamlconfig-common:${project.yamlconfig_version}"

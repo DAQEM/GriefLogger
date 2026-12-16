@@ -2,8 +2,8 @@ name: Publish
 
 on:
   push:
+    branches: ["1.20.1"]
 
-    branches: [ "1.21.1" ]
 permissions:
   contents: write
 
@@ -22,11 +22,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v3
 
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v3
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          java-version: "17"
+          distribution: "temurin"
 
       - name: Set up Python
         uses: actions/setup-python@v4
@@ -39,12 +39,12 @@ jobs:
           chmod +x relocate_natives/prepare.sh
 
       - name: Build Jars
-        run: ./gradlew build
+        run: ./gradlew build --no-daemon
 
       - name: Retrieve Version
         id: gradle_version
         run: |
-          echo "::set-output name=VERSION_NAME::$(./gradlew -q :common:printVersionName)"
+          echo "VERSION_NAME=$(./gradlew -q :common:printVersionName --no-daemon)" >> "$GITHUB_OUTPUT"
 
       - name: Check if tag exists
         uses: mukunku/tag-exists-action@v1.5.0
@@ -57,20 +57,20 @@ jobs:
         run: exit 1
 
       - name: Publish to DAQEM Maven
-        run: ./gradlew publish
+        run: ./gradlew publish --no-daemon
 
       - name: Publish to Modrinth
-        run: ./gradlew publishModrinth
+        run: ./gradlew publishModrinth --no-daemon
 
       - name: Publish to CurseForge
-        run: ./gradlew publishCurseforge
+        run: ./gradlew publishCurseforge --no-daemon
 
       - name: Publish to GitHub Releases
         uses: ncipollo/release-action@v1
         with:
           artifacts: |
             fabric/build/libs/*.jar
-            neoforge/build/libs/*.jar
+            forge/build/libs/*.jar
           name: ${{ steps.gradle_version.outputs.VERSION_NAME }}
           tag: ${{ steps.gradle_version.outputs.VERSION_NAME }}
           commit: ${{ github.sha }}

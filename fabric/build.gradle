@@ -1,6 +1,6 @@
 plugins {
     id 'multiloader-loader'
-    id 'net.fabricmc.fabric-loom-remap'
+    id 'fabric-loom'
 }
 
 dependencies {
@@ -15,12 +15,6 @@ dependencies {
     modImplementation "com.daqem.knot:knot-fabric:${project.knot_version}"
     modImplementation "com.daqem.uilib:uilib-fabric:${project.uilib_version}"
     modImplementation "com.daqem.yamlconfig:yamlconfig-fabric:${project.yamlconfig_version}"
-
-    implementation "org.xerial:sqlite-jdbc:${project.sqlite_version}"
-    shadowBundle "org.xerial:sqlite-jdbc:${project.sqlite_version}"
-
-    implementation "com.mysql:mysql-connector-j:${project.mysql_version}"
-    shadowBundle "com.mysql:mysql-connector-j:${project.mysql_version}"
 }
 
 apply from: rootProject.file("gradle/scripts/publishing.gradle")
@@ -52,10 +46,6 @@ tasks.named('remapJar') {
 }
 
 publishedJar.set(tasks.named('remapJar').flatMap { it.archiveFile })
-
-shadow {
-    addShadowVariantIntoJavaComponent = false
-}
 
 loom {
     def aw = project(':common').file("src/main/resources/${mod_id}.accesswidener")

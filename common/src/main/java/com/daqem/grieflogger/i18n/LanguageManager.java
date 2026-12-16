@@ -136,7 +136,7 @@ public class LanguageManager {
         HttpRequest request = HttpRequest.newBuilder()
                 .GET()
                 .uri(URI.create(url))
-                .header("User-Agent", "Minecraft-Server-Mod/1.0 (Java 21)")
+                .header("User-Agent", "Minecraft-Server-Mod/1.0 (Java 17)")
                 .build();
 
         HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());

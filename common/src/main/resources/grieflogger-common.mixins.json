@@ -1,7 +1,8 @@
 {
   "required": true,
   "package": "com.daqem.grieflogger.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "refmap": "${mod_id}.refmap.json",
+  "compatibilityLevel": "JAVA_17",
   "minVersion": "0.8",
   "server": [
     "DrinkItemMixin",
@@ -12,6 +13,7 @@
     "MixinEnderManLeaveBlockGoal",
     "MixinEnderManTakeBlockGoal",
     "MixinExplosion",
+    "MixinItemStack",
     "MixinServerPlayer",
     "ProjectileMixin"
   ],

@@ -9,7 +9,6 @@ import com.daqem.grieflogger.model.Time;
 import com.daqem.grieflogger.model.User;
 import com.daqem.grieflogger.model.action.BlockAction;
 
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -43,11 +42,11 @@ public class BlockHistory extends History {
     }
 
     public Component getMaterialComponent() {
-        Holder.Reference<Block> blockReference = BuiltInRegistries.BLOCK.getHolder(ResourceLocation.parse(material)).orElse(null);
-        Item item = blockReference != null ? blockReference.value().asItem() : Items.AIR;
+        Block block = BuiltInRegistries.BLOCK.getOptional(new ResourceLocation(material)).orElse(null);
+        Item item = block != null ? block.asItem() : Items.AIR;
         MutableComponent mutableComponent;
-        if (blockReference != null) {
-            mutableComponent = GriefLogger.themedLiteral(LanguageManager.getString(blockReference.value().getDescriptionId()));
+        if (block != null) {
+            mutableComponent = GriefLogger.themedLiteral(LanguageManager.getString(block.getDescriptionId()));
         } else {
             mutableComponent = GriefLogger.themedLiteral(this.material.replace("minecraft:", ""));
         }

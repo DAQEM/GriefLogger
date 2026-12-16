@@ -1,16 +1,12 @@
 package com.daqem.grieflogger.model;
 
 import com.daqem.grieflogger.GriefLogger;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
@@ -20,19 +16,20 @@ public class SimpleItemStack {
 
     private final Item item;
     private int count;
-    private final DataComponentPatch tag;
+    private final @Nullable CompoundTag tag;
 
     public SimpleItemStack(ItemStack itemStack) {
-        this(itemStack.getItem(), itemStack.getCount(), itemStack.getComponentsPatch());
+        // The stack can still change while this one waits in the queue, and an empty tag is the same as no tag.
+        this(itemStack.getItem(), itemStack.getCount(), itemStack.hasTag() ? itemStack.getTag().copy() : null);
     }
 
-    public SimpleItemStack(ResourceLocation itemLocation, int count, DataComponentPatch tag) {
+    public SimpleItemStack(ResourceLocation itemLocation, int count, @Nullable CompoundTag tag) {
         this.item = BuiltInRegistries.ITEM.get(itemLocation);
         this.count = count;
         this.tag = tag;
     }
 
-    public SimpleItemStack(Item item, int count, DataComponentPatch tag) {
+    public SimpleItemStack(Item item, int count, @Nullable CompoundTag tag) {
         this.item = item;
         this.count = count;
         this.tag = tag;
@@ -60,7 +57,7 @@ public class SimpleItemStack {
         return count;
     }
 
-    public DataComponentPatch getTag() {
+    public @Nullable CompoundTag getTag() {
         return tag;
     }
 
@@ -80,26 +77,25 @@ public class SimpleItemStack {
         this.count += count;
     }
 
-    public byte @Nullable [] getTagBytes(Level level) {
-        if (tag == null || tag.isEmpty()) {
+    public byte @Nullable [] getTagBytes() {
+        if (tag == null) {
             return null;
         }
         try {
-            Tag nbtTag = DataComponentPatch.CODEC.encodeStart(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), tag)
-                    .getOrThrow(IllegalStateException::new);
-
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            NbtIo.writeCompressed((CompoundTag) nbtTag, outputStream);
+            NbtIo.writeCompressed(tag, outputStream);
             return outputStream.toByteArray();
         } catch (Exception e) {
-            GriefLogger.LOGGER.error("Failed to serialize item components", e);
+            GriefLogger.LOGGER.error("Failed to serialize item tag", e);
             return null;
         }
     }
 
     public ItemStack toItemStack() {
         ItemStack itemStack = new ItemStack(item, count);
-        itemStack.applyComponents(tag);
+        if (tag != null) {
+            itemStack.setTag(tag.copy());
+        }
         return itemStack;
     }
 
