@@ -12,9 +12,7 @@ import java.util.Map;
 import com.daqem.grieflogger.database.dialect.MySQLDialect;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtOps;
 import org.jetbrains.annotations.Nullable;
 
 import com.daqem.grieflogger.GriefLogger;
@@ -24,7 +22,6 @@ import com.daqem.grieflogger.model.SimpleItemStack;
 import com.daqem.grieflogger.model.action.ItemAction;
 import com.daqem.grieflogger.model.history.ItemHistory;
 
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
@@ -99,7 +96,7 @@ public class ItemRepository extends Repository {
                 preparedStatement.setInt(5, y);
                 preparedStatement.setInt(6, z);
                 preparedStatement.setString(7, itemLocation.toString().replace("minecraft:", ""));
-                preparedStatement.setBytes(8, item.getTagBytes(level));
+                preparedStatement.setBytes(8, item.getTagBytes());
                 preparedStatement.setInt(9, item.getCount());
                 preparedStatement.setInt(10, action);
                 preparedStatement.executeUpdate();
@@ -139,7 +136,7 @@ public class ItemRepository extends Repository {
                         itemStatement.setInt(5, y);
                         itemStatement.setInt(6, z);
                         itemStatement.setString(7, itemLocation.toString().replace("minecraft:", ""));
-                        itemStatement.setBytes(8, item.getTagBytes(level));
+                        itemStatement.setBytes(8, item.getTagBytes());
                         itemStatement.setInt(9, item.getCount());
                         itemStatement.setInt(10, entry.getKey().getId());
                         itemStatement.addBatch();
@@ -151,17 +148,14 @@ public class ItemRepository extends Repository {
         });
     }
 
-    private DataComponentPatch readPatch(byte[] bytes, Level level) {
+    private @Nullable CompoundTag readTag(byte @Nullable [] bytes) {
         if (bytes == null || bytes.length == 0) {
-            return DataComponentPatch.EMPTY;
+            return null;
         }
         try {
-            ByteArrayInputStream inputStream = new ByteArrayInputStream(bytes);
-            CompoundTag compoundTag = NbtIo.readCompressed(inputStream, NbtAccounter.unlimitedHeap());
-            return DataComponentPatch.CODEC.parse(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), compoundTag)
-                    .getOrThrow(IllegalStateException::new);
+            return NbtIo.readCompressed(new ByteArrayInputStream(bytes));
         } catch (Exception e) {
-            return DataComponentPatch.EMPTY;
+            return null;
         }
     }
 
@@ -248,7 +242,7 @@ public class ItemRepository extends Repository {
             List<ItemHistory> itemHistory = new ArrayList<>();
             ResultSet resultSet = preparedStatement.executeQuery();
             while (resultSet.next()) {
-                DataComponentPatch patch = readPatch(resultSet.getBytes(8), level);
+                CompoundTag tag = readTag(resultSet.getBytes(8));
                 itemHistory.add(new ItemHistory(
                         resultSet.getLong(1),
                         resultSet.getString(2),
@@ -257,7 +251,7 @@ public class ItemRepository extends Repository {
                         resultSet.getInt(5),
                         resultSet.getInt(6),
                         resultSet.getString(7),
-                        patch,
+                        tag,
                         resultSet.getInt(9),
                         resultSet.getInt(10)));
             }

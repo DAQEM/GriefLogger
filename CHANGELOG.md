@@ -4,6 +4,26 @@ All notable changes to GriefLogger are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.0.0-PR1] - 2026-12-16
+
+### Changed
+- Backported GriefLogger from Minecraft 1.21.1 to Minecraft 1.20.1 across Fabric and Forge:
+  - Replaced the NeoForge module with a Forge module for Forge `47.4.29`.
+  - Updated dependencies to Fabric API `0.92.13+1.20.1` and Fabric Loader `0.20.1`, with Parchment `2023.09.03` parameter names.
+  - Updated the build to Java 17, Gradle `8.14.9`, Fabric Loom `1.10.5`, ModDevGradle `2.0.150` (`legacyforge`), and Shadow `9.2.2`.
+  - Updated DAQEM library dependencies to Knot `2.0.0-PR1`, UILib `2.0.0-PR1`, and YAMLConfig `2.0.0-PR1`.
+  - Updated `supported_minecraft_versions` to `1.20.1` and the GitHub Actions branch triggers (`publish.yml` → `1.20.1`, `publish-snapshot.yml` → `1.20.1-snapshot`, `test.yml` → both).
+- The Forge jar is the shaded jar remapped to SRG names, with a mixin refmap.
+- Items are stored with their NBT tag instead of their data components. Databases from GriefLogger 1.2.x for Minecraft 1.20.1 are not migrated: their items are shown without a tag.
+- Forge clients can join without GriefLogger installed, as on Fabric.
+- Moved the mixins to their Minecraft 1.20.1 targets. Item breaks are logged from one mixin on both loaders, because `ItemStack#hurtAndBreak` is the same on Fabric and Forge.
+- Filled buckets are logged from the block that is picked up. Buckets of Forge mods do not always know their fluid, so the access widener and access transformer for it are removed.
+- The SQLite and MySQL drivers are no longer listed as dependencies of the published Fabric and Forge artifacts, because their jars already contain them.
+- The published jars contain the GriefLogger license.
+
+### Fixed
+- Taking one of several equal stacks without a tag out of a container is logged. These stacks were not added up, so the change was missed.
+
 ## [9.1.0-PR2] - 2026-12-15
 
 ### Changed

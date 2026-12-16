@@ -14,6 +14,7 @@ pluginManagement {
             }
             filter {
                 includeGroupAndSubgroups('net.fabricmc')
+                includeGroup('fabric-loom')
             }
         }
     }
@@ -25,6 +26,6 @@ plugins {
 
 include("common")
 include("fabric")
-include("neoforge")
+include("forge")
 
 rootProject.name = "GriefLogger"

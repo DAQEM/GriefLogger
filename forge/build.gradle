@@ -1,0 +1,127 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.neoforged.moddev.legacyforge'
+}
+
+apply from: rootProject.file("gradle/scripts/publishing.gradle")
+apply from: rootProject.file("gradle/scripts/maven-publishing.gradle")
+
+def mixinConfigs = ["${mod_id}-common.mixins.json".toString(), "${mod_id}-forge.mixins.json".toString()]
+
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
+    // Automatically enable AccessTransformers if the file exists
+    def at = project(':common').file('src/main/resources/META-INF/accesstransformer.cfg')
+    if (at.exists()) {
+        accessTransformers.from(at.absolutePath)
+    }
+    parchment {
+        minecraftVersion = parchment_minecraft
+        mappingsVersion = parchment_version
+    }
+    runs {
+        configureEach {
+            systemProperty('forge.enabledGameTestNamespaces', mod_id)
+            ideName = "Forge ${it.name.capitalize()} (${project.path})" // Unify the run config names with fabric
+        }
+        client {
+            client()
+            gameDirectory = this.mkdir(this.file("runs/client"))
+        }
+        data {
+            data()
+            gameDirectory = this.mkdir(this.file("runs/data"))
+            // DataGen can be run by - "./gradlew :forge:runData" in Terminal.
+            // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+        server {
+            server()
+            gameDirectory = this.mkdir(this.file("runs/server"))
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+def refmap = mixin.add(sourceSets.main, "${mod_id}.refmap.json")
+mixinConfigs.each { mixin.config(it) }
+
+configurations {
+    // Forge only finds libraries in a development run when they are on this classpath
+    additionalRuntimeClasspath.extendsFrom shadowBundle
+}
+
+dependencies {
+    annotationProcessor "org.spongepowered:mixin:${mixin_version}:processor"
+    compileOnly "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
+    annotationProcessor "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
+
+    modImplementation "com.daqem.knot:knot-forge:${project.knot_version}"
+    modImplementation "com.daqem.uilib:uilib-forge:${project.uilib_version}"
+    modImplementation "com.daqem.yamlconfig:yamlconfig-forge:${project.yamlconfig_version}"
+
+    // ModDevGradle does not copy the dependencies to the variant it publishes
+    reobfRuntimeElements "com.daqem.knot:knot-forge:${project.knot_version}"
+    reobfRuntimeElements "com.daqem.uilib:uilib-forge:${project.uilib_version}"
+    reobfRuntimeElements "com.daqem.yamlconfig:yamlconfig-forge:${project.yamlconfig_version}"
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// The org.sqlite classes of common only replace classes of the shaded SQLite library. In a development run they would
+// split a package between the mod and that library, which the module system of Forge refuses to load.
+sourceSets {
+    sqliteOverrides {
+        java {
+            srcDir project(':common').file('src/main/java')
+            include 'org/sqlite/**'
+        }
+    }
+}
+
+tasks.named('compileJava') {
+    exclude 'org/sqlite/**'
+}
+
+// The plain jar is not used: the shaded jar is the one that is reobfuscated and published.
+tasks.named('jar') {
+    archiveClassifier = 'dev'
+}
+tasks.named('reobfJar') {
+    enabled = false
+}
+
+// The shaded jar still uses Mojang names. ModDevGradle moves it to build/devlibs and publishes the SRG jar it makes out of it.
+tasks.named('shadowJar') {
+    from sourceSets.sqliteOverrides.output
+    // ModDevGradle only adds the refmap to the plain jar
+    from refmap
+    // Forge 1.20.1 reads mixin configs from the manifest, not from the mods.toml
+    manifest.attributes('MixinConfigs': mixinConfigs.join(','))
+}
+
+def reobfShadowJar = obfuscation.reobfuscate(tasks.named('shadowJar'), sourceSets.main)
+publishedJar.set(reobfShadowJar.flatMap { it.archiveFile })
+
+// Implement mcgradleconventions loader attribute
+def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
+['apiElements', 'runtimeElements', 'sourcesElements'].each { variant ->
+    configurations.named("$variant") {
+        attributes {
+            attribute(loaderAttribute, 'forge')
+        }
+    }
+}
+sourceSets.configureEach {
+    [it.compileClasspathConfigurationName, it.runtimeClasspathConfigurationName].each { variant ->
+        configurations.named("$variant") {
+            attributes {
+                attribute(loaderAttribute, 'forge')
+            }
+        }
+    }
+}

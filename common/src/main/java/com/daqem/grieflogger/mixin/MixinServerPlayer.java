@@ -64,7 +64,7 @@ public abstract class MixinServerPlayer extends Player implements GriefLoggerSer
         } else {
             List<Page> pages = Page.convertToPages(historyList, true);
             grieflogger$setPages(pages);
-            Page pageToDisplay = pages.getFirst();
+            Page pageToDisplay = pages.get(0);
             pageToDisplay.sendToPlayer(grieflogger$asServerPlayer());
         }
     }

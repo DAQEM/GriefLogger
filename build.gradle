@@ -1,8 +1,8 @@
 plugins {
-    // see https://fabricmc.net/develop/ for new versions
-    id 'net.fabricmc.fabric-loom-remap' version '1.17.21' apply false
+    // Loom 1.10 is the newest version that runs on Java 17. It remaps to intermediary, like fabric-loom-remap does.
+    id 'fabric-loom' version '1.10.5' apply false
     // see https://projects.neoforged.net/neoforged/moddevgradle for new versions
-    id 'net.neoforged.moddev' version '2.0.150' apply false
+    id 'net.neoforged.moddev.legacyforge' version '2.0.150' apply false
     // see https://modmuss50.github.io/mod-publish-plugin/ for new versions
     id "me.modmuss50.mod-publish-plugin" version "2.1.1"
 

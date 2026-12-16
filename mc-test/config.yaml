@@ -1,23 +1,19 @@
 mod_id: grieflogger
-mc_version: "26.4"
+mc_version: "1.20.1"
+# mc-test can only launch Fabric and NeoForge, so Forge is not covered by these scenarios.
+# The scenarios were written for Minecraft 26.4 and have not been run on 1.20.1 yet.
 loaders:
   - fabric
-  - neoforge
 
 launcher:
   mode: gradle_dev
   fabric_loader_version: "0.20.1"
-  neoforge_version: "26.4.0.28-beta"
   loader_extra_mods:
     fabric:
-      - "net.fabricmc.fabric-api:fabric-api:0.169.4+26.4"
-      - "com.daqem.knot:knot-fabric:23.2.12"
-      - "com.daqem.uilib:uilib-fabric:23.1.0"
-      - "com.daqem.yamlconfig:yamlconfig-fabric:23.1.0"
-    neoforge:
-      - "com.daqem.knot:knot-neoforge:23.2.12"
-      - "com.daqem.uilib:uilib-neoforge:23.1.0"
-      - "com.daqem.yamlconfig:yamlconfig-neoforge:23.1.0"
+      - "net.fabricmc.fabric-api:fabric-api:0.92.13+1.20.1"
+      - "com.daqem.knot:knot-fabric:2.0.0-PR1"
+      - "com.daqem.uilib:uilib-fabric:2.0.0-PR1"
+      - "com.daqem.yamlconfig:yamlconfig-fabric:2.0.0-PR1"
 
 error_policy:
   fail_on_log_error: true
