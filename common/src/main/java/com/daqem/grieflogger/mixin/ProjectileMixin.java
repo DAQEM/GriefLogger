@@ -2,9 +2,9 @@ package com.daqem.grieflogger.mixin;
 
 import com.daqem.grieflogger.event.item.ShootItemEvent;
 import com.daqem.grieflogger.event.item.ThrowItemEvent;
+import com.daqem.knot.api.world.entity.IAbstractArrow;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,12 +16,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ProjectileMixin {
 
     @Inject(at = @At("HEAD"), method = "shootFromRotation(Lnet/minecraft/world/entity/Entity;FFFFF)V")
-    private void shootFromRotation(Entity entity, float f, float g, float h, float i, float j, CallbackInfo ci) {
-        if (entity instanceof Player player) {
+    private void shootFromRotation(Entity source, float xRot, float yRot, float yOffset, float pow, float uncertainty, CallbackInfo ci) {
+        if (source instanceof Player player) {
             if ((Projectile) (Object) this instanceof ThrowableItemProjectile throwableItemProjectile) {
                 ThrowItemEvent.throwItem(player, throwableItemProjectile.getItem());
-            } else if ((Projectile) (Object) this instanceof AbstractArrow abstractArrow) {
-                ShootItemEvent.shootItem(player, abstractArrow.getPickupItem());
+            } else if ((Projectile) (Object) this instanceof IAbstractArrow abstractArrow) {
+                ShootItemEvent.shootItem(player, abstractArrow.knot$getPickupItem());
             }
         }
     }

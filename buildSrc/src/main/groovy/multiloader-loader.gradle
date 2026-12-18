@@ -1,0 +1,167 @@
+import com.github.jengelman.gradle.plugins.shadow.transformers.ResourceTransformer
+import com.github.jengelman.gradle.plugins.shadow.transformers.TransformerContext
+import org.apache.tools.zip.ZipEntry
+import org.apache.tools.zip.ZipOutputStream
+
+import javax.annotation.Nonnull
+import java.util.function.Function
+import java.util.function.Predicate
+
+plugins {
+    id 'multiloader-common'
+    id 'com.gradleup.shadow'
+}
+
+configurations {
+    commonJava{
+        canBeResolved = true
+    }
+    commonResources{
+        canBeResolved = true
+    }
+    shadowBundle {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    compileOnly(project(':common')) {
+        def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
+        attributes {
+            attribute(loaderAttribute, 'common')
+        }
+    }
+    commonJava project(path: ':common', configuration: 'commonJava')
+    commonResources project(path: ':common', configuration: 'commonResources')
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn(configurations.commonJava)
+    source(configurations.commonJava)
+}
+
+processResources {
+    dependsOn(configurations.commonResources)
+    from(configurations.commonResources)
+}
+
+tasks.named('sourcesJar', Jar) {
+    dependsOn(configurations.commonJava)
+    from(configurations.commonJava)
+    dependsOn(configurations.commonResources)
+    from(configurations.commonResources)
+}
+
+class NativeTransformer implements ResourceTransformer {
+    private Predicate<String> fileMatcher
+    private Function<String, String> filePathMapper
+
+    private final HashMap<String, String> replacements = new HashMap()
+    private final HashMap<String, byte[]> rewrittenFiles = new HashMap()
+    private nativeRelocator
+
+    public File rootDir
+
+    void matchFiles(Predicate<String> matcher) {
+        fileMatcher = matcher
+    }
+
+    void mapPaths(Function<String, String> mapper) {
+        filePathMapper = mapper
+    }
+
+    void relocateNative(String target, String replacement) {
+        if (replacement.length() > target.length()) {
+            throw new GradleException("Length of value \"${replacement}\" exceeds the length of \"${target}\": ${replacement.length()} > ${target.length()}")
+        }
+        replacements.put(target, replacement)
+    }
+
+    @Override
+    boolean canTransformResource(@Nonnull FileTreeElement element) {
+        return fileMatcher != null && fileMatcher.test(element.relativePath.pathString)
+    }
+
+    @Override
+    void transform(@Nonnull TransformerContext context) {
+        byte[] content = context.inputStream.readAllBytes()
+
+        if (nativeRelocator == null) {
+            nativeRelocator = new NativeRelocator(rootDir.toPath().resolve("relocate_natives"))
+        }
+
+        try {
+            String path = filePathMapper != null
+                    ? filePathMapper.apply(context.path)
+                    : context.path
+            content = nativeRelocator.processBinary(path, content, replacements)
+            rewrittenFiles.put(path, content)
+        }
+        catch (Throwable e) {
+            throw new GradleException("Failed to relocate", e)
+        }
+    }
+
+    @Override
+    boolean hasTransformedResource() { return !rewrittenFiles.isEmpty() }
+
+    @Override
+    void modifyOutputStream(@Nonnull ZipOutputStream os, boolean preserveFileTimestamps) {
+        for (Map.Entry<String, byte[]> rewrittenFile : rewrittenFiles.entrySet()) {
+            os.putNextEntry(new ZipEntry(rewrittenFile.key))
+            os.write(rewrittenFile.value)
+        }
+    }
+}
+
+shadowJar {
+    relocate "org.sqlite", "gl_sqlite", {
+        exclude "org/sqlite/native/**"
+    }
+
+    relocate "jdbc:sqlite", "jdbc:gl_sqlite"
+
+    transform(NativeTransformer) {
+        rootDir = project.rootDir
+        matchFiles { it.startsWith("org/sqlite") }
+        mapPaths { it.replace("org/sqlite", "gl_sqlite") }
+        relocateNative "org/sqlite", "gl_sqlite"
+        relocateNative "org_sqlite", "gl_1sqlite"
+    }
+
+    relocate "com.mysql", "gl_mysql"
+
+    // MySQL uses protobuf. Only the classes are needed, not the schema files.
+    relocate "com.google.protobuf", "gl_protobuf"
+    exclude "google/protobuf/**"
+
+    // The drivers are loaded by name. Listing them as services would let other mods connect through the MySQL driver.
+    exclude "META-INF/services/java.sql.Driver"
+
+    configurations = [project.configurations.shadowBundle]
+    archiveClassifier = ""
+
+    mergeServiceFiles()
+}
+
+assemble.dependsOn shadowJar
+
+// The jar that players get. Fabric replaces it with the shaded jar remapped to intermediary.
+ext.publishedJar = objects.fileProperty().convention(tasks.named('shadowJar').flatMap { it.archiveFile })
+
+// Loads the relocated SQLite natives from the published jar, on the OS that runs the build.
+tasks.register('verifyShadedSqlite', Exec) {
+    inputs.file(publishedJar)
+
+    workingDir temporaryDir
+    // The directory is made while configuring, so a clean in the same build removes it again.
+    doFirst { workingDir.mkdirs() }
+    commandLine javaToolchains.launcherFor(java.toolchain).get().executablePath,
+            '--enable-native-access=ALL-UNNAMED'
+    argumentProviders.add({
+        ['-cp', publishedJar.get().asFile.path, rootProject.file('gradle/scripts/VerifyShadedSqlite.java').path]
+    } as CommandLineArgumentProvider)
+}
+
+check.dependsOn verifyShadedSqlite
