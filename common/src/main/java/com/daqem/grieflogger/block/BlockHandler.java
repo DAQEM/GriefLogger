@@ -1,10 +1,10 @@
 package com.daqem.grieflogger.block;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -34,10 +34,14 @@ public class BlockHandler {
                 || block instanceof EnchantmentTableBlock
                 || block instanceof SmithingTableBlock
                 || block instanceof StonecutterBlock
+                || block instanceof DaylightDetectorBlock
+                || block instanceof SignBlock
+                || block instanceof LecternBlock
+                || block instanceof BeaconBlock
         ) {
             return true;
         }
-        return getIntractableBlocks().contains(block.arch$registryName().toString());
+        return getIntractableBlocks().contains(BuiltInRegistries.BLOCK.getKey(block).toString());
     }
 
     public static List<String> getIntractableBlocks() {
