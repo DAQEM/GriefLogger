@@ -1,9 +1,6 @@
 package com.daqem.grieflogger.mixin;
 
 import com.daqem.grieflogger.event.item.ConsumeItemEvent;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -17,10 +14,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Item.class)
 public class ItemMixin {
 
-    @Inject(at = @At("RETURN"), method = "finishUsingItem")
-    public void onUse(ItemStack itemStack, Level level, LivingEntity livingEntity, CallbackInfoReturnable<ItemStack> cir) {
-        if (livingEntity instanceof Player player) {
-            ConsumeItemEvent.consumeItem(player, itemStack);
+    // Items that are used but not eaten, like spyglasses, also get to finishUsingItem.
+    // Runs before the stack shrinks, so the last item of a stack is not logged as air.
+    @Inject(
+            method = "finishUsingItem",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/LivingEntity;eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;"
+            )
+    )
+    private void onEat(ItemStack itemStack, Level level, LivingEntity entity, CallbackInfoReturnable<ItemStack> cir) {
+        if (entity instanceof Player player) {
+            ConsumeItemEvent.consumeItem(player, itemStack.copyWithCount(1));
         }
     }
 }

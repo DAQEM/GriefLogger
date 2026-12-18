@@ -1,5 +1,6 @@
 package com.daqem.grieflogger.command;
 
+import com.daqem.knot.Knot;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
@@ -18,6 +19,7 @@ public class GriefLoggerCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> commandWithPrefix(String prefix) {
         return Commands.literal(prefix)
+                .requires(Knot.PERMISSIONS.require("grieflogger.command", Commands.LEVEL_GAMEMASTERS))
                 .then(INSPECT.getCommand())
                 .then(LOOKUP.getCommand())
                 .then(PAGE.getCommand());
