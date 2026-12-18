@@ -1,6 +1,6 @@
 {
   "pack": {
-    "description": "GriefLogger",
+    "description": "${mod_name}",
     "pack_format": 15
   }
 }

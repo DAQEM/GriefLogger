@@ -1,14 +1,13 @@
 package com.daqem.grieflogger.event.block;
 
-import dev.architectury.event.events.common.BlockEvent;
-import dev.architectury.event.events.common.InteractionEvent;
+import com.daqem.knot.events.EventsService;
 
 public class BlockEvents {
 
     public static void registerEvents() {
-        BlockEvent.BREAK.register(BreakBlockEvent::breakBlock);
-        BlockEvent.PLACE.register(PlaceBlockEvent::placeBlock);
-        InteractionEvent.LEFT_CLICK_BLOCK.register(LeftClickBlockEvent::leftClickBlock);
-        InteractionEvent.RIGHT_CLICK_BLOCK.register(RightClickBlockEvent::rightClickBlock);
+        EventsService.Block.BREAK_BLOCK.register(BreakBlockEvent::breakBlock);
+        EventsService.Block.PLACE_BLOCK.register(PlaceBlockEvent::placeBlock);
+        EventsService.Block.LEFT_CLICK_BLOCK.register(LeftClickBlockEvent::leftClickBlock);
+        EventsService.Block.RIGHT_CLICK_BLOCK.register(RightClickBlockEvent::rightClickBlock);
     }
 }
