@@ -1,0 +1,739 @@
+# Plays real actions and checks the rows GriefLogger writes to SQLite.
+# Action ids: blocks 0=break 1=place 2=interact 3=kill 4=interact_entity
+#             items  2=drop 5=break 6=consume 7=throw 8=shoot, containers 0=remove 1=add
+# Held mining needs a focused window, so Haste makes digging instant.
+# Names are stored without the minecraft: prefix.
+# Every case logs materials that no other case uses, so each one passes on its own.
+name: grieflogger_logging
+
+topology:
+  server: true
+  clients: [alice]
+
+setup:
+  - server.audit_mixins: {}
+  - client.alice.audit_mixins: {}
+  - client.alice.connect: {}
+  - server.run_command: { command: "op alice" }
+  - server.world.set_time: { time: 18000 }
+  - server.world.set_weather: { weather: "clear" }
+  - server.world.fill: { from: [-10, 2, -10], to: [10, 3, 10], block: "minecraft:stone" }
+  - server.player.set_gamemode: { name: "alice", mode: "survival" }
+  - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+  - server.wait_ticks: { ticks: 10 }
+
+cases:
+  - name: mod_loads_and_creates_database
+    steps:
+      - server.hello: { save_as: srv }
+      - assert:
+          expr: "srv.mods contains 'grieflogger'"
+          message: "Server must load GriefLogger"
+      - fs.assert_exists: { path: "config/grieflogger/database.db", scope: server, exists: true }
+      - fs.assert_exists: { path: "config/grieflogger/grieflogger-server.yaml", scope: server, exists: true }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n FROM sessions t JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND t.action = 0"
+              save_as: joins
+          expr: "joins.rows[0].n >= 1"
+
+  - name: block_place_and_break
+    steps:
+      - server.run_command: { command: "effect give alice minecraft:haste 60 100 true" }
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 42.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 42.0 }
+      - server.player.give: { name: "alice", item: "minecraft:dirt", count: 1 }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 2 }
+      - wait_until:
+          timeout_ticks: 60
+          interval_ticks: 2
+          actor: server
+          call:
+            server.world.get_block: { pos: [0, 4, 2], save_as: placed }
+          expr: "placed.block == 'minecraft:dirt'"
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'dirt' AND t.action = 1 AND t.x = 0 AND t.y = 4 AND t.z = 2"
+              save_as: place
+          expr: "place.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'dirt' AND t.action = 1 AND t.x = 0 AND t.y = 4 AND t.z = 2"
+          save_as: place
+      - assert:
+          expr: "place.rows[0].n == 1 && place.rows[0].c == 1"
+          message: "Placing a block must be logged once"
+      - client.alice.input.look: { yaw: 0.0, pitch: 32.0 }
+      - server.wait_ticks: { ticks: 3 }
+      - client.alice.input.attack: { hold_ticks: 2 }
+      - wait_until:
+          timeout_ticks: 60
+          interval_ticks: 2
+          actor: server
+          call:
+            server.world.get_block: { pos: [0, 4, 2], save_as: broken }
+          expr: "broken.block == 'minecraft:air'"
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'dirt' AND t.action = 0 AND t.x = 0 AND t.y = 4 AND t.z = 2"
+              save_as: brk
+          expr: "brk.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'dirt' AND t.action = 0 AND t.x = 0 AND t.y = 4 AND t.z = 2"
+          save_as: brk
+      - assert:
+          expr: "brk.rows[0].n == 1 && brk.rows[0].c == 1"
+          message: "Breaking a block must be logged once"
+
+  - name: bucket_fill_and_empty
+    steps:
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 42.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 42.0 }
+      - server.world.set_block: { pos: [0, 3, 2], block: "minecraft:water" }
+      - server.player.give: { name: "alice", item: "minecraft:bucket", count: 1 }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 2 }
+      - wait_until:
+          timeout_ticks: 60
+          interval_ticks: 2
+          actor: server
+          call:
+            server.world.get_block: { pos: [0, 3, 2], save_as: taken }
+          expr: "taken.block == 'minecraft:air'"
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'water' AND t.action = 0"
+              save_as: fill
+          expr: "fill.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'water' AND t.action = 0"
+          save_as: fill
+      - assert:
+          expr: "fill.rows[0].n == 1 && fill.rows[0].c == 1"
+          message: "Filling a bucket must be logged once"
+      - server.world.set_block: { pos: [0, 3, 2], block: "minecraft:stone" }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 2 }
+      - wait_until:
+          timeout_ticks: 60
+          interval_ticks: 2
+          actor: server
+          call:
+            server.world.get_block: { pos: [0, 4, 2], save_as: poured }
+          expr: "poured.block == 'minecraft:water'"
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'water' AND t.action = 1"
+              save_as: empty
+          expr: "empty.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'water' AND t.action = 1"
+          save_as: empty
+      - assert:
+          expr: "empty.rows[0].n == 1 && empty.rows[0].c == 1"
+          message: "Emptying a bucket must be logged once"
+      - server.world.set_block: { pos: [0, 4, 2], block: "minecraft:air" }
+
+  - name: drop_key_logs_one_item
+    steps:
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 0.0 }
+      - server.player.give: { name: "alice", item: "minecraft:emerald", count: 3 }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.key: { key: "key.keyboard.q", action: "tap" }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'emerald' AND t.action = 2"
+              save_as: drop
+          expr: "drop.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'emerald' AND t.action = 2"
+          save_as: drop
+      - assert:
+          expr: "drop.rows[0].n == 1 && drop.rows[0].c == 1"
+          message: "Dropping one item must be logged once with amount 1"
+
+  - name: death_drops_are_logged_once
+    steps:
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 0.0 }
+      - server.run_command: { command: "gamerule keep_inventory false" }
+      - server.player.give: { name: "alice", item: "minecraft:diamond", count: 5 }
+      - server.wait_ticks: { ticks: 5 }
+      - server.run_command: { command: "item replace entity alice armor.head with minecraft:golden_helmet" }
+      - server.run_command: { command: "item replace entity alice weapon.offhand with minecraft:gold_ingot 7" }
+      - server.wait_ticks: { ticks: 5 }
+      - server.run_command: { command: "kill alice" }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'diamond' AND t.action = 2"
+              save_as: main
+          expr: "main.rows[0].n >= 5"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'diamond' AND t.action = 2"
+          save_as: main
+      - assert:
+          expr: "main.rows[0].n == 5 && main.rows[0].c == 1"
+          message: "Main inventory dropped on death must be logged once"
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'golden_helmet' AND t.action = 2"
+              save_as: armor
+          expr: "armor.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'golden_helmet' AND t.action = 2"
+          save_as: armor
+      - assert:
+          expr: "armor.rows[0].n == 1 && armor.rows[0].c == 1"
+          message: "Armor dropped on death must be logged once"
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'gold_ingot' AND t.action = 2"
+              save_as: offhand
+          expr: "offhand.rows[0].n >= 7"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'gold_ingot' AND t.action = 2"
+          save_as: offhand
+      - assert:
+          expr: "offhand.rows[0].n == 7 && offhand.rows[0].c == 1"
+          message: "Offhand item dropped on death must be logged once"
+      - client.alice.screen.click_widget: { text: "Respawn" }
+      - wait_until:
+          timeout_ticks: 100
+          interval_ticks: 5
+          actor: server
+          call:
+            server.player.query: { name: "alice", save_as: revived }
+          expr: "revived.health > 0"
+
+  - name: tool_break
+    steps:
+      - server.run_command: { command: "effect give alice minecraft:haste 60 100 true" }
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 32.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 32.0 }
+      - server.world.set_block: { pos: [0, 4, 2], block: "minecraft:sand" }
+      - server.player.give: { name: "alice", item: "minecraft:wooden_shovel", count: 1, components: { "minecraft:damage": 58 } }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.attack: { hold_ticks: 2 }
+      - wait_until:
+          timeout_ticks: 60
+          interval_ticks: 2
+          actor: server
+          call:
+            server.world.get_block: { pos: [0, 4, 2], save_as: dug }
+          expr: "dug.block == 'minecraft:air'"
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'wooden_shovel' AND t.action = 5"
+              save_as: tool
+          expr: "tool.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'wooden_shovel' AND t.action = 5"
+          save_as: tool
+      - assert:
+          expr: "tool.rows[0].n == 1 && tool.rows[0].c == 1"
+          message: "A tool that breaks must be logged once"
+
+  - name: consume_throw_and_shoot
+    steps:
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 0.0 }
+      - server.player.give: { name: "alice", item: "minecraft:golden_apple", count: 3 }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 45 }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'golden_apple' AND t.action = 6"
+              save_as: eat
+          expr: "eat.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'golden_apple' AND t.action = 6"
+          save_as: eat
+      - assert:
+          # A slow client holds the key longer and eats more than one
+          expr: "eat.rows[0].n == eat.rows[0].c"
+          message: "Every item eaten from a stack must be logged with amount 1"
+      - server.player.clear_inventory: { name: "alice" }
+      - server.player.give: { name: "alice", item: "minecraft:enchanted_golden_apple", count: 1 }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 45 }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'enchanted_golden_apple' AND t.action = 6"
+              save_as: last
+          expr: "last.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'enchanted_golden_apple' AND t.action = 6"
+          save_as: last
+      - assert:
+          expr: "last.rows[0].n == 1 && last.rows[0].c == 1"
+          message: "Eating the last item of a stack must be logged with amount 1"
+      - server.player.clear_inventory: { name: "alice" }
+      - server.player.give: { name: "alice", item: "minecraft:snowball", count: 1 }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 2 }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'snowball' AND t.action = 7"
+              save_as: throw
+          expr: "throw.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'snowball' AND t.action = 7"
+          save_as: throw
+      - assert:
+          expr: "throw.rows[0].n == 1 && throw.rows[0].c == 1"
+          message: "Throwing a snowball must be logged once"
+      - server.player.clear_inventory: { name: "alice" }
+      - server.player.give: { name: "alice", item: "minecraft:bow", count: 1 }
+      - server.wait_ticks: { ticks: 5 }
+      - server.player.give: { name: "alice", item: "minecraft:arrow", count: 1 }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 25 }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'arrow' AND t.action = 8"
+              save_as: shoot
+          expr: "shoot.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM items t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'arrow' AND t.action = 8"
+          save_as: shoot
+      - assert:
+          expr: "shoot.rows[0].n == 1 && shoot.rows[0].c == 1"
+          message: "Shooting an arrow must be logged once"
+
+  - name: double_chest_transaction
+    steps:
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 32.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 32.0 }
+      - server.world.set_block: { pos: [0, 4, 2], block: "minecraft:chest", properties: { facing: "north", type: "right" } }
+      - server.world.set_block: { pos: [-1, 4, 2], block: "minecraft:chest", properties: { facing: "north", type: "left" } }
+      - server.run_command: { command: "item replace block 0 4 2 container.0 with minecraft:iron_ingot 4" }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 2 }
+      - wait_until:
+          timeout_ticks: 40
+          interval_ticks: 2
+          actor: client.alice
+          call:
+            client.alice.screen.inspect: { save_as: chest }
+          expr: "chest.open == true"
+      # GriefLogger compares the contents on open and on close, so change both halves in between.
+      - server.run_command: { command: "item replace block 0 4 2 container.0 with minecraft:air" }
+      - server.run_command: { command: "item replace block -1 4 2 container.0 with minecraft:copper_ingot 6" }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.key: { key: "key.keyboard.escape", action: "tap" }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM containers t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'iron_ingot' AND t.action = 0"
+              save_as: removed
+          expr: "removed.rows[0].n >= 4"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM containers t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'iron_ingot' AND t.action = 0"
+          save_as: removed
+      - assert:
+          expr: "removed.rows[0].n == 4 && removed.rows[0].c == 1"
+          message: "Items taken from a double chest must be logged once"
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM containers t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'copper_ingot' AND t.action = 1"
+              save_as: added
+          expr: "added.rows[0].n >= 6"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COALESCE(SUM(t.amount), 0) AS n, COUNT(*) AS c FROM containers t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'copper_ingot' AND t.action = 1"
+          save_as: added
+      - assert:
+          expr: "added.rows[0].n == 6 && added.rows[0].c == 1"
+          message: "Items put in a double chest must be logged once"
+
+  - name: armor_stand_interaction
+    steps:
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 15.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 15.0 }
+      - server.world.spawn_entity: { entity: "minecraft:armor_stand", pos: [0.5, 4.0, 2.5] }
+      - server.player.give: { name: "alice", item: "minecraft:iron_helmet", count: 1 }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 2 }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN entities m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'armor_stand' AND t.action = 4"
+              save_as: stand
+          expr: "stand.rows[0].n >= 1"
+      - server.wait_ticks: { ticks: 30 }
+      - sqlite.query:
+          db: "config/grieflogger/database.db"
+          scope: server
+          sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN entities m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'armor_stand' AND t.action = 4"
+          save_as: stand
+      - assert:
+          expr: "stand.rows[0].n == 1 && stand.rows[0].c == 1"
+          message: "Equipping an armor stand must be logged once"
+      - server.run_command: { command: "kill @e[type=armor_stand]" }
+
+  - name: explosion_blocks
+    steps:
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 0.0 }
+      - server.world.fill: { from: [7, 4, 7], to: [8, 4, 8], block: "minecraft:glass" }
+      - server.run_command: { command: "summon minecraft:tnt 7.5 5.0 7.5 {fuse:2}" }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE 1 = 1 AND m.name = 'glass' AND t.action = 0"
+              save_as: boom
+          expr: "boom.rows[0].n == 4"
+      - server.world.fill: { from: [2, 2, 2], to: [10, 3, 10], block: "minecraft:stone" }
+
+  - name: enderman_take_and_place
+    steps:
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "creative" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 0.0 }
+      # Taking and placing have a low chance per tick, so use many endermen and sprint the ticks.
+      - server.world.set_time: { time: 18000 }
+      - server.run_command: { command: "gamerule mob_griefing true" }
+      - server.world.fill: { from: [-9, 4, -9], to: [-5, 4, -5], block: "minecraft:clay" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-8.5, 5.0, -8.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-6.5, 5.0, -6.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-8.5, 5.0, -6.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-6.5, 5.0, -8.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-9.5, 5.0, -9.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-7.5, 5.0, -7.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-5.5, 5.0, -5.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-9.5, 5.0, -5.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-5.5, 5.0, -9.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-7.5, 5.0, -9.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-9.5, 5.0, -7.5], nbt: "{PersistenceRequired:1b}" }
+      - server.world.spawn_entity: { entity: "minecraft:enderman", pos: [-7.5, 5.0, -5.5], nbt: "{PersistenceRequired:1b}" }
+      - server.run_command: { command: "tick sprint 6000" }
+      - wait_until:
+          timeout_ticks: 6000
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'Enderman' AND m.name = 'clay' AND t.action = 0"
+              save_as: take
+          expr: "take.rows[0].n >= 1"
+      - wait_until:
+          timeout_ticks: 6000
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'Enderman' AND m.name = 'clay' AND t.action = 1"
+              save_as: put
+          expr: "put.rows[0].n >= 1"
+      - server.run_command: { command: "tick sprint stop" }
+      - server.run_command: { command: "kill @e[type=enderman]" }
+      # Dying endermen block building until their death animation ends
+      - server.wait_ticks: { ticks: 25 }
+      - server.world.clear_area: { from: [-10, 4, -10], to: [10, 7, 10] }
+
+  - name: lookup_and_history_survive_restart
+    steps:
+      - client.alice.screen.close: {}
+      - server.run_command: { command: "kill @e[type=item]" }
+      - server.player.set_gamemode: { name: "alice", mode: "survival" }
+      - server.player.clear_inventory: { name: "alice" }
+      - server.world.fill: { from: [-4, 2, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.world.clear_area: { from: [-4, 4, -4], to: [4, 7, 4] }
+      - server.player.teleport: { name: "alice", pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 42.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 42.0 }
+      - server.player.give: { name: "alice", item: "minecraft:gravel", count: 1 }
+      - server.wait_ticks: { ticks: 5 }
+      - client.alice.input.use_item: { hold_ticks: 2 }
+      - wait_until:
+          timeout_ticks: 60
+          interval_ticks: 2
+          actor: server
+          call:
+            server.world.get_block: { pos: [0, 4, 2], save_as: gravel }
+          expr: "gravel.block == 'minecraft:gravel'"
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'gravel' AND t.action = 1"
+              save_as: before
+          expr: "before.rows[0].n == 1"
+      - server.restart: {}
+      - client.alice.disconnect: {}
+      - client.alice.wait_ticks: { ticks: 5 }
+      - client.alice.connect: {}
+      - server.wait_ticks: { ticks: 10 }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(*) AS n, COUNT(*) AS c FROM blocks t JOIN materials m ON m.id = t.type JOIN users u ON u.id = t.user WHERE u.name = 'alice' AND m.name = 'gravel' AND t.action = 1"
+              save_as: after
+          expr: "after.rows[0].n == 1"
+      - server.run_command: { command: "grieflogger lookup action.place_block", as_player: "alice", save_as: lookup }
+      - assert:
+          expr: "lookup.success == true"
+          message: "Lookup must work on a database written before the restart"
+
+  - name: typed_command_completion_and_log
+    steps:
+      - client.alice.screen.close: {}
+      - client.alice.wait_ticks: { ticks: 5 }
+      # The client only knows the full filter if the server sent it as a suggestion
+      - client.alice.input.key: { key: "key.keyboard.t" }
+      - client.alice.wait_ticks: { ticks: 5 }
+      - client.alice.input.char: { text: "/gl lookup action.place_bl" }
+      - client.alice.wait_ticks: { ticks: 20 }
+      - client.alice.input.key: { key: "key.keyboard.tab" }
+      - client.alice.wait_ticks: { ticks: 5 }
+      - client.alice.input.key: { key: "key.keyboard.enter" }
+      - client.alice.wait_ticks: { ticks: 10 }
+      - client.alice.chat.send: { message: "/gl page 1" }
+      # Commands that fail to parse are logged too
+      - client.alice.chat.send: { message: "/gl nonsense" }
+      - wait_until:
+          timeout_ticks: 120
+          interval_ticks: 5
+          actor: server
+          call:
+            sqlite.query:
+              db: "config/grieflogger/database.db"
+              scope: server
+              sql: "SELECT COUNT(CASE WHEN c.command = 'gl lookup action.place_block' THEN 1 END) AS lookups, COUNT(CASE WHEN c.command = 'gl page 1' THEN 1 END) AS pages, COUNT(CASE WHEN c.command = 'gl nonsense' THEN 1 END) AS invalid FROM commands c JOIN users u ON u.id = c.user WHERE u.name = 'alice'"
+              save_as: logged
+          expr: "logged.rows[0].lookups == 1 && logged.rows[0].pages == 1 && logged.rows[0].invalid == 1"
+
+  - name: commands_require_operator
+    steps:
+      - server.run_command: { command: "deop alice" }
+      - server.run_command: { command: "gl page 1", as_player: "alice", save_as: denied }
+      - server.run_command: { command: "op alice" }
+      - server.run_command: { command: "gl inspect", as_player: "alice", save_as: allowed }
+      - server.run_command: { command: "gl inspect", as_player: "alice" }
+      - assert:
+          expr: "denied.success == false"
+          message: "Regular players must not be able to use GriefLogger commands"
+      - assert:
+          expr: "allowed.success == true"
+          message: "Operators must be able to use GriefLogger commands"

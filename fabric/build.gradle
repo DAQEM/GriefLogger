@@ -1,75 +1,102 @@
 plugins {
-    id "com.github.johnrengelman.shadow"
-    id "me.modmuss50.mod-publish-plugin" version "2.1.1"
-}
-
-architectury {
-    platformSetupLoomIde()
-    fabric()
-}
-
-configurations {
-    common {
-        canBeResolved = true
-        canBeConsumed = false
-    }
-    compileClasspath.extendsFrom common
-    runtimeClasspath.extendsFrom common
-    developmentFabric.extendsFrom common
-
-    // Files in this configuration will be bundled into your mod using the Shadow plugin.
-    // Don't use the `shadow` configuration from the plugin itself as it's meant for excluding files.
-    shadowBundle {
-        canBeResolved = true
-        canBeConsumed = false
-    }
+    id 'multiloader-loader'
+    id 'net.fabricmc.fabric-loom-remap'
 }
 
 dependencies {
-    modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
-    modApi "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
-    // Remove the next line if you don't want to depend on the API
-    modApi "dev.architectury:architectury-fabric:${rootProject.architectury_version}"
-
-    common(project(path: ":common", configuration: "namedElements")) { transitive false }
-    shadowBundle project(path: ":common", configuration: "transformProductionFabric")
-
-    implementation "org.xerial:sqlite-jdbc:3.47.2.0"
-    shadowBundle "org.xerial:sqlite-jdbc:3.47.2.0"
-
-    implementation "com.mysql:mysql-connector-j:8.4.0"
-    shadowBundle "com.mysql:mysql-connector-j:8.4.0"
-
-    modImplementation "curse.maven:supermartijn642s-config-lib-438332:${project.config_library_file_fabric}"
-}
-
-processResources {
-    inputs.property "version", project.version
-    inputs.property "config_library_version", config_library_version
-
-    filesMatching("fabric.mod.json") {
-        expand([
-                "version": project.version,
-                "config_library_version": config_library_version
-        ])
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.layered {
+        officialMojangMappings()
+        parchment("org.parchmentmc.data:parchment-${parchment_minecraft}:${parchment_version}@zip")
     }
-}
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
 
-shadowJar {
-    exclude "architectury.common.json"
-    exclude "org/slf4j/**"
+    modImplementation "com.daqem.knot:knot-fabric:${project.knot_version}"
+    modImplementation "com.daqem.uilib:uilib-fabric:${project.uilib_version}"
+    modImplementation "com.daqem.yamlconfig:yamlconfig-fabric:${project.yamlconfig_version}"
 
-    configurations = [project.configurations.shadowBundle]
-    archiveClassifier = "dev-shadow"
-}
+    implementation "org.xerial:sqlite-jdbc:${project.sqlite_version}"
+    shadowBundle "org.xerial:sqlite-jdbc:${project.sqlite_version}"
 
-remapJar {
-    input.set shadowJar.archiveFile
-    archiveClassifier = "fabric"
-}
-
-remapSourcesJar {
-    archiveClassifier = "fabric-sources"
+    implementation "com.mysql:mysql-connector-j:${project.mysql_version}"
+    shadowBundle "com.mysql:mysql-connector-j:${project.mysql_version}"
 }
 
 apply from: rootProject.file("gradle/scripts/publishing.gradle")
+apply from: rootProject.file("gradle/scripts/maven-publishing.gradle")
+
+// Loom only looks for mixin configs in the resources of this source set when it adds the refmap.
+sourceSets {
+    main {
+        resources {
+            srcDir project(':common').file('src/main/resources')
+        }
+    }
+}
+
+// The common resources are now added by both the source set and multiloader-loader.
+tasks.withType(AbstractCopyTask).matching { it.name in ['processResources', 'sourcesJar'] }.configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// The shaded jar still uses Mojang names, so it is only the input for remapJar, which builds the published jar.
+tasks.named('shadowJar') {
+    archiveClassifier = 'dev-shadow'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+
+tasks.named('remapJar') {
+    dependsOn tasks.named('shadowJar')
+    inputFile.set(tasks.named('shadowJar').flatMap { it.archiveFile })
+}
+
+publishedJar.set(tasks.named('remapJar').flatMap { it.archiveFile })
+
+shadow {
+    addShadowVariantIntoJavaComponent = false
+}
+
+loom {
+    def aw = project(':common').file("src/main/resources/${mod_id}.accesswidener")
+    if (aw.exists()) {
+        accessWidenerPath.set(aw)
+    }
+    mixin {
+        useLegacyMixinAp = true
+        defaultRefmapName.set("${mod_id}.refmap.json")
+    }
+    runs {
+        client {
+            client()
+            setConfigName('Fabric Client')
+            ideConfigGenerated(true)
+            runDir('runs/client')
+        }
+        server {
+            server()
+            setConfigName('Fabric Server')
+            ideConfigGenerated(true)
+            runDir('runs/server')
+        }
+    }
+}
+
+// Implement mcgradleconventions loader attribute
+def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
+['apiElements', 'runtimeElements', 'sourcesElements', 'includeInternal', 'modCompileClasspath'].each { variant ->
+    configurations.named("$variant") {
+        attributes {
+            attribute(loaderAttribute, 'fabric')
+        }
+    }
+}
+sourceSets.configureEach {
+    [it.compileClasspathConfigurationName, it.runtimeClasspathConfigurationName].each { variant->
+        configurations.named("$variant") {
+            attributes {
+                attribute(loaderAttribute, 'fabric')
+            }
+        }
+    }
+}

@@ -14,10 +14,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Item.class)
 public class ItemMixin {
 
-    @Inject(at = @At("RETURN"), method = "finishUsingItem")
-    public void onUse(ItemStack itemStack, Level level, LivingEntity livingEntity, CallbackInfoReturnable<ItemStack> cir) {
-        if (livingEntity instanceof Player player) {
-            ConsumeItemEvent.consumeItem(player, itemStack);
+    // Items that are used but not eaten, like goat horns and brushes, also get to finishUsingItem.
+    // Runs before the stack shrinks, so the last item of a stack is not logged as air.
+    @Inject(
+            method = "finishUsingItem",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/LivingEntity;eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/food/FoodProperties;)Lnet/minecraft/world/item/ItemStack;"
+            )
+    )
+    private void onEat(ItemStack itemStack, Level level, LivingEntity entity, CallbackInfoReturnable<ItemStack> cir) {
+        if (entity instanceof Player player) {
+            ConsumeItemEvent.consumeItem(player, itemStack.copyWithCount(1));
         }
     }
 }

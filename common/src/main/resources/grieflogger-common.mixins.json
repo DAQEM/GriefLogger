@@ -3,12 +3,15 @@
   "package": "com.daqem.grieflogger.mixin",
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
-  "client": [
-  ],
-  "mixins": [
+  "server": [
+    "DrinkItemMixin",
     "ItemMixin",
+    "MixinArmorStand",
     "MixinBucketItem",
-    "MixinItemStack",
+    "MixinCommands",
+    "MixinEnderManLeaveBlockGoal",
+    "MixinEnderManTakeBlockGoal",
+    "MixinExplosion",
     "MixinServerPlayer",
     "ProjectileMixin"
   ],
