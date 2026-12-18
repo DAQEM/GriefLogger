@@ -1,0 +1,14 @@
+plugins {
+    id 'java-library'
+    id 'groovy-gradle-plugin'
+}
+
+repositories {
+    mavenCentral()
+    gradlePluginPortal()
+}
+
+dependencies {
+    // Shadow 9.3 and newer need Gradle 9, which Loom 1.10 does not support
+    implementation 'com.gradleup.shadow:shadow-gradle-plugin:9.2.2'
+}

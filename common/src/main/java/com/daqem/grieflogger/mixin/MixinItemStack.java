@@ -1,10 +1,6 @@
 package com.daqem.grieflogger.mixin;
 
-import com.daqem.grieflogger.GriefLogger;
-import com.daqem.grieflogger.database.service.ItemService;
 import com.daqem.grieflogger.event.item.BreakItemEvent;
-import com.daqem.grieflogger.model.SimpleItemStack;
-import com.daqem.grieflogger.model.action.ItemAction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -18,14 +14,14 @@ import java.util.function.Consumer;
 @Mixin(ItemStack.class)
 public class MixinItemStack {
 
-    @Inject(at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/item/ItemStack;shrink(I)V",
-            shift = At.Shift.BEFORE
-    ), method = "hurtAndBreak(ILnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Consumer;)V")
-    public <T extends LivingEntity> void onHurtAndBreak(int i, T livingEntity, Consumer<T> consumer, CallbackInfo ci) {
-        if (livingEntity instanceof Player player) {
-            BreakItemEvent.breakItem(player, (ItemStack) (Object) this);
+    // The stack only shrinks when the item breaks, after unbreaking was applied.
+    @Inject(
+            method = "hurtAndBreak(ILnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Consumer;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;shrink(I)V")
+    )
+    private void grieflogger$onItemBreak(int amount, LivingEntity entity, Consumer<LivingEntity> onBroken, CallbackInfo ci) {
+        if (entity instanceof Player player) {
+            BreakItemEvent.breakItem(player, ((ItemStack) (Object) this).copyWithCount(1));
         }
     }
 }

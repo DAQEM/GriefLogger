@@ -1,42 +1,42 @@
 modLoader = "javafml"
 loaderVersion = "[47,)"
-#issueTrackerURL = ""
-license = "Apache-2.0"
+issueTrackerURL = "${mod_repository}/issues"
+license = "${mod_license}"
 
 [[mods]]
-modId = "grieflogger"
+modId = "${mod_id}"
 version = "${version}"
-displayName = "GriefLogger"
-authors = "DAQEM"
-description = '''
-A mod that logs all player interactions with blocks and entities and stores them in a database.
-'''
-#logoFile = ""
+displayName = "${mod_name}"
+authors = "${mod_author}"
+credits = "${mod_author}"
+description = "${mod_description}"
+# Only the server needs the mod, so clients without it can join
+displayTest = "IGNORE_SERVER_VERSION"
 
-[[dependencies.grieflogger]]
+[[dependencies."${mod_id}"]]
 modId = "forge"
 mandatory = true
 versionRange = "[47,)"
 ordering = "NONE"
 side = "SERVER"
 
-[[dependencies.grieflogger]]
+[[dependencies."${mod_id}"]]
 modId = "minecraft"
 mandatory = true
-versionRange = "[1.20.1,)"
+versionRange = "[${minecraft_version}]"
 ordering = "NONE"
 side = "SERVER"
 
-[[dependencies.grieflogger]]
-modId = "architectury"
+[[dependencies."${mod_id}"]]
+modId = "knot"
 mandatory = true
-versionRange = "[9.1.12,)"
+versionRange = "[${knot_release_version},)"
 ordering = "AFTER"
 side = "SERVER"
 
-[[dependencies.grieflogger]]
-modId = "supermartijn642configlib"
+[[dependencies."${mod_id}"]]
+modId = "yamlconfig"
 mandatory = true
-versionRange = "[${config_library_version},)"
-ordering = "NONE"
+versionRange = "[${yamlconfig_release_version},)"
+ordering = "AFTER"
 side = "SERVER"

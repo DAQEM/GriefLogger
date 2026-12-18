@@ -1,32 +1,34 @@
 {
   "schemaVersion": 1,
-  "id": "grieflogger",
+  "id": "${mod_id}",
   "version": "${version}",
-  "name": "GriefLogger",
-  "description": "A mod that logs all player interactions with blocks and entities and stores them in a database.",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
   "authors": [
-    "DAQEM"
+    "${mod_author}"
   ],
   "contact": {
-    "homepage": "https://daqem.com/",
-    "sources": "https://github.com/DAQEM/GriefLogger"
+    "homepage": "${mod_website}",
+    "sources": "${mod_repository}"
   },
-  "license": "Apache-2.0",
-  "icon": "assets/grieflogger/icon.png",
-  "environment": "*",
+  "license": "${mod_license}",
+  "icon": "icon.png",
+  "environment": "server",
   "entrypoints": {
     "server": [
       "com.daqem.grieflogger.fabric.GriefLoggerFabricServer"
     ]
   },
   "mixins": [
-    "grieflogger.mixins.json",
-    "grieflogger-common.mixins.json"
+    "grieflogger-common.mixins.json",
+    "grieflogger-fabric.mixins.json"
   ],
   "depends": {
-    "fabric": "*",
-    "minecraft": ">=1.20.1",
-    "architectury": ">=9.1.12",
-    "supermartijn642configlib": ">=${config_library_version}"
+    "fabricloader": ">=0.16.10",
+    "fabric-api": ">=${fabric_version}",
+    "minecraft": "${minecraft_version}",
+    "java": ">=${java_version}",
+    "knot": ">=${knot_version}",
+    "yamlconfig": ">=${yamlconfig_version}"
   }
 }
