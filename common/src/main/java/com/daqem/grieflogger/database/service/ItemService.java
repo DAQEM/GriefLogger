@@ -1,18 +1,21 @@
 package com.daqem.grieflogger.database.service;
 
+import com.daqem.grieflogger.command.filter.ActionFilter;
 import com.daqem.grieflogger.command.filter.FilterList;
 import com.daqem.grieflogger.database.Database;
 import com.daqem.grieflogger.database.repository.ItemRepository;
 import com.daqem.grieflogger.model.SimpleItemStack;
+import com.daqem.grieflogger.model.action.IAction;
 import com.daqem.grieflogger.model.action.ItemAction;
 import com.daqem.grieflogger.model.history.ItemHistory;
-import com.daqem.grieflogger.thread.ThreadManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public class ItemService {
@@ -32,17 +35,14 @@ public class ItemService {
     }
 
     public void insert(UUID userUuid, Level level, BlockPos pos, SimpleItemStack item, ItemAction itemAction) {
-        ResourceLocation itemLocation = item.getItem().arch$registryName();
-        if (itemLocation != null) {
-            itemRepository.insert(System.currentTimeMillis(),
-                    userUuid.toString(),
-                    level,
-                    pos.getX(),
-                    pos.getY(),
-                    pos.getZ(),
-                    item,
-                    itemAction.getId());
-        }
+        itemRepository.insert(System.currentTimeMillis(),
+                userUuid.toString(),
+                level,
+                pos.getX(),
+                pos.getY(),
+                pos.getZ(),
+                item,
+                itemAction.getId());
     }
 
     public void insertMap(UUID userUuid, Level level, BlockPos pos, Map<ItemAction, List<SimpleItemStack>> itemsMap) {
@@ -56,9 +56,17 @@ public class ItemService {
     }
 
     public List<ItemHistory> getFilteredItemHistory(Level level, FilterList filterList) {
+        Optional<ActionFilter> actionFilter = filterList.getActionFilter();
+        if (actionFilter.isPresent() && actionFilter.get().getActions().stream().noneMatch(ItemService::isValidItemAction)) {
+            return List.of();
+        }
         return itemRepository.getFilteredItemHistory(
                 level,
                 filterList
         );
+    }
+
+    private static boolean isValidItemAction(IAction action) {
+        return action instanceof ItemAction && (!action.equals(ItemAction.ADD_ITEM) || !action.equals(ItemAction.REMOVE_ITEM));
     }
 }

@@ -1,19 +1,6 @@
 package com.daqem.grieflogger.database.repository;
 
-import com.daqem.grieflogger.GriefLogger;
-import com.daqem.grieflogger.command.filter.FilterList;
-import com.daqem.grieflogger.database.Database;
-import com.daqem.grieflogger.model.SimpleItemStack;
-import com.daqem.grieflogger.model.action.ItemAction;
-import com.daqem.grieflogger.model.history.ItemHistory;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
-import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
-
+import java.io.ByteArrayInputStream;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -21,6 +8,25 @@ import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
+import com.daqem.grieflogger.database.dialect.MySQLDialect;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import org.jetbrains.annotations.Nullable;
+
+import com.daqem.grieflogger.GriefLogger;
+import com.daqem.grieflogger.command.filter.FilterList;
+import com.daqem.grieflogger.database.Database;
+import com.daqem.grieflogger.model.SimpleItemStack;
+import com.daqem.grieflogger.model.action.ItemAction;
+import com.daqem.grieflogger.model.history.ItemHistory;
+
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
 
 public class ItemRepository extends Repository {
 
@@ -31,54 +37,35 @@ public class ItemRepository extends Repository {
     }
 
     public void createTable() {
-        String sql = """
-                CREATE TABLE IF NOT EXISTS items (
-                    time integer NOT NULL,
-                    user integer NOT NULL,
-                    level integer NOT NULL,
-                    x integer NOT NULL,
-                    y integer NOT NULL,
-                    z integer NOT NULL,
-                    type integer NOT NULL,
-                    data blob DEFAULT NULL,
-                    amount integer NOT NULL,
-                    action integer NOT NULL,
-                    FOREIGN KEY(user) REFERENCES users(id),
-                    FOREIGN KEY(level) REFERENCES levels(id),
-                    FOREIGN KEY(type) REFERENCES materials(id)
-                );
-                """;
-        if (isMysql()) {
-            sql = """
-                    CREATE TABLE IF NOT EXISTS items (
-                        time bigint NOT NULL,
-                        user int NOT NULL,
-                        level int NOT NULL,
-                        x int NOT NULL,
-                        y int NOT NULL,
-                        z int NOT NULL,
-                        type int NOT NULL,
-                        data blob DEFAULT NULL,
-                        amount int NOT NULL,
-                        action int NOT NULL,
-                        FOREIGN KEY(user) REFERENCES users(id),
-                        FOREIGN KEY(level) REFERENCES levels(id),
-                        FOREIGN KEY(type) REFERENCES materials(id)
-                    )
-                    ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4;
-                    """;
+        String sql = "CREATE TABLE IF NOT EXISTS items (" +
+                "time " + database.getDialect().getDataType("bigint") + " NOT NULL," +
+                "user " + database.getDialect().getDataType("integer") + " NOT NULL," +
+                "level " + database.getDialect().getDataType("integer") + " NOT NULL," +
+                "x " + database.getDialect().getDataType("integer") + " NOT NULL," +
+                "y " + database.getDialect().getDataType("integer") + " NOT NULL," +
+                "z " + database.getDialect().getDataType("integer") + " NOT NULL," +
+                "type " + database.getDialect().getDataType("integer") + " NOT NULL," +
+                "data blob DEFAULT NULL," +
+                "amount " + database.getDialect().getDataType("integer") + " NOT NULL," +
+                "action " + database.getDialect().getDataType("integer") + " NOT NULL," +
+                "FOREIGN KEY(user) REFERENCES users(id)," +
+                "FOREIGN KEY(level) REFERENCES levels(id)," +
+                "FOREIGN KEY(type) REFERENCES materials(id)" +
+                ")";
+        if (database.getDialect() instanceof MySQLDialect) {
+            sql += " ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4;";
+        } else {
+            sql += ";";
         }
         database.createTable(sql);
     }
 
     public void createIndexes() {
-        String sql = """
-                CREATE INDEX IF NOT EXISTS coordinates ON items (x, y, z);
-                """;
-        if (isMysql()) {
-            sql = """
-                    ALTER TABLE items ADD INDEX coordinates (x, y, z);
-                    """;
+        String sql;
+        if (database.getDialect() instanceof MySQLDialect) {
+            sql = "ALTER TABLE items ADD INDEX coordinates (x, y, z);";
+        } else {
+            sql = "CREATE INDEX IF NOT EXISTS items_coordinates ON items (x, y, z);";
         }
         database.execute(sql, false);
     }
@@ -87,38 +74,24 @@ public class ItemRepository extends Repository {
         if (item.isEmpty()) {
             return;
         }
-        String materialQuery = """
-                INSERT OR IGNORE INTO materials(name)
-                VALUES(?);
-                """;
+        String materialQuery = database.getDialect().getInsertIgnore() + " INTO materials(name) VALUES(?);";
 
-        if (isMysql()) {
-            materialQuery = """
-                    INSERT IGNORE INTO materials(name)
-                    VALUES(?);
-                    """;
-        }
+        String itemQuery = "INSERT INTO items(time, user, level, x, y, z, type, data, amount, action) " +
+                "VALUES(?, (" +
+                "SELECT id FROM users WHERE uuid = ?" +
+                "), (" +
+                "SELECT id FROM levels WHERE name = ?" +
+                "), ?, ?, ?, (" +
+                "SELECT id FROM materials WHERE name = ?" +
+                "), ?, ?, ?);";
 
-        String itemQuery = """
-                INSERT INTO items(time, user, level, x, y, z, type, data, amount, action)
-                VALUES(?, (
-                    SELECT id FROM users WHERE uuid = ?
-                ), (
-                    SELECT id FROM levels WHERE name = ?
-                ), ?, ?, ?, (
-                    SELECT id FROM materials WHERE name = ?
-                ), ?, ?, ?);
-                """;
-
-        ResourceLocation itemLocation = item.getItem().arch$registryName();
-        if (itemLocation != null) {
-            try {
-                PreparedStatement preparedStatement = database.prepareStatement(itemQuery);
-                PreparedStatement materialStatement = database.prepareStatement(materialQuery);
-
+        ResourceLocation itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
+        database.queue.add(connection -> {
+            try (PreparedStatement materialStatement = connection.prepareStatement(materialQuery)) {
                 materialStatement.setString(1, itemLocation.toString().replace("minecraft:", ""));
-                database.queue.add(materialStatement);
-
+                materialStatement.executeUpdate();
+            }
+            try (PreparedStatement preparedStatement = connection.prepareStatement(itemQuery)) {
                 preparedStatement.setLong(1, time);
                 preparedStatement.setString(2, userUuid);
                 preparedStatement.setString(3, level.dimension().location().toString());
@@ -129,48 +102,33 @@ public class ItemRepository extends Repository {
                 preparedStatement.setBytes(8, item.getTagBytes(level));
                 preparedStatement.setInt(9, item.getCount());
                 preparedStatement.setInt(10, action);
-                database.queue.add(preparedStatement);
-            } catch (SQLException exception) {
-                GriefLogger.LOGGER.error("Failed to insert item into database", exception);
+                preparedStatement.executeUpdate();
             }
-        }
+        });
     }
 
     public void insertMap(long time, String userUuid, Level level, int x, int y, int z, Map<ItemAction, List<SimpleItemStack>> itemsMap) {
-        String insertMaterialQuery = """
-                INSERT OR IGNORE INTO materials(name)
-                VALUES(?);
-                """;
+        String insertMaterialQuery = database.getDialect().getInsertIgnore() + " INTO materials(name) VALUES(?);";
 
-        if (isMysql()) {
-            insertMaterialQuery = """
-                    INSERT IGNORE INTO materials(name)
-                    VALUES(?);
-                    """;
-        }
+        String insertItemQuery = "INSERT INTO items(time, user, level, x, y, z, type, data, amount, action) " +
+                "VALUES(?, (" +
+                "SELECT id FROM users WHERE uuid = ?" +
+                "), (" +
+                "SELECT id FROM levels WHERE name = ?" +
+                "), ?, ?, ?, (" +
+                "SELECT id FROM materials WHERE name = ?" +
+                "), ?, ?, ?);";
 
-        String insertItemQuery = """
-                INSERT INTO items(time, user, level, x, y, z, type, data, amount, action)
-                VALUES(?, (
-                    SELECT id FROM users WHERE uuid = ?
-                ), (
-                    SELECT id FROM levels WHERE name = ?
-                ), ?, ?, ?, (
-                    SELECT id FROM materials WHERE name = ?
-                ), ?, ?, ?);
-                """;
+        database.batchQueue.add(connection -> {
+            try (PreparedStatement itemStatement = connection.prepareStatement(insertItemQuery);
+                 PreparedStatement materialStatement = connection.prepareStatement(insertMaterialQuery)) {
 
-        try {
-            PreparedStatement itemStatement = database.prepareStatement(insertItemQuery);
-            PreparedStatement materialStatement = database.prepareStatement(insertMaterialQuery);
-
-            for (Map.Entry<ItemAction, List<SimpleItemStack>> entry : itemsMap.entrySet()) {
-                for (SimpleItemStack item : entry.getValue()) {
-                    if (item.isEmpty()) {
-                        continue;
-                    }
-                    ResourceLocation itemLocation = item.getItem().arch$registryName();
-                    if (itemLocation != null) {
+                for (Map.Entry<ItemAction, List<SimpleItemStack>> entry : itemsMap.entrySet()) {
+                    for (SimpleItemStack item : entry.getValue()) {
+                        if (item.isEmpty()) {
+                            continue;
+                        }
+                        ResourceLocation itemLocation = BuiltInRegistries.ITEM.getKey(item.getItem());
                         materialStatement.setString(1, itemLocation.toString().replace("minecraft:", ""));
                         materialStatement.addBatch();
 
@@ -187,11 +145,23 @@ public class ItemRepository extends Repository {
                         itemStatement.addBatch();
                     }
                 }
+                materialStatement.executeBatch();
+                itemStatement.executeBatch();
             }
-            database.batchQueue.add(materialStatement);
-            database.batchQueue.add(itemStatement);
-        } catch (SQLException e) {
-            GriefLogger.LOGGER.error("Failed to insert item", e);
+        });
+    }
+
+    private DataComponentPatch readPatch(byte[] bytes, Level level) {
+        if (bytes == null || bytes.length == 0) {
+            return DataComponentPatch.EMPTY;
+        }
+        try {
+            ByteArrayInputStream inputStream = new ByteArrayInputStream(bytes);
+            CompoundTag compoundTag = NbtIo.readCompressed(inputStream, NbtAccounter.unlimitedHeap());
+            return DataComponentPatch.CODEC.parse(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), compoundTag)
+                    .getOrThrow(IllegalStateException::new);
+        } catch (Exception e) {
+            return DataComponentPatch.EMPTY;
         }
     }
 
@@ -213,9 +183,9 @@ public class ItemRepository extends Repository {
                 AND (? IS NULL OR users.id IN (%s))
                 AND (? IS NULL OR materials.name IN ('%s'))
                 AND (? IS NULL OR materials.name NOT IN ('%s'))
-                AND items.x BETWEEN ? AND ?
-                AND items.y BETWEEN ? AND ?
-                AND items.z BETWEEN ? AND ?
+                AND (? IS NULL OR items.x BETWEEN ? AND ?)
+                AND (? IS NULL OR items.y BETWEEN ? AND ?)
+                AND (? IS NULL OR items.z BETWEEN ? AND ?)
                 ORDER BY items.time DESC
                 LIMIT 1000;
                 """.formatted(actions, users, includeMaterials, excludeMaterials);
@@ -248,19 +218,37 @@ public class ItemRepository extends Repository {
                 preparedStatement.setString(6, "not null");
             }
 
-            preparedStatement.setInt(7, filterList.getRadiusMinX());
-            preparedStatement.setInt(8, filterList.getRadiusMaxX());
-            preparedStatement.setInt(9, filterList.getRadiusMinY());
-            preparedStatement.setInt(10, filterList.getRadiusMaxY());
-            preparedStatement.setInt(11, filterList.getRadiusMinZ());
-            preparedStatement.setInt(12, filterList.getRadiusMaxZ());
+            if (filterList.getRadiusFilter().isEmpty()) {
+                preparedStatement.setNull(7, Types.VARCHAR);
+            } else {
+                preparedStatement.setString(7, "not null");
+            }
+
+            preparedStatement.setInt(8, filterList.getRadiusMinX());
+            preparedStatement.setInt(9, filterList.getRadiusMaxX());
+
+            if (filterList.getRadiusFilter().isEmpty()) {
+                preparedStatement.setNull(10, Types.VARCHAR);
+            } else {
+                preparedStatement.setString(10, "not null");
+            }
+
+            preparedStatement.setInt(11, filterList.getRadiusMinY());
+            preparedStatement.setInt(12, filterList.getRadiusMaxY());
+
+            if (filterList.getRadiusFilter().isEmpty()) {
+                preparedStatement.setNull(13, Types.VARCHAR);
+            } else {
+                preparedStatement.setString(13, "not null");
+            }
+
+            preparedStatement.setInt(14, filterList.getRadiusMinZ());
+            preparedStatement.setInt(15, filterList.getRadiusMaxZ());
 
             List<ItemHistory> itemHistory = new ArrayList<>();
             ResultSet resultSet = preparedStatement.executeQuery();
             while (resultSet.next()) {
-                ByteBuf buf1 = Unpooled.wrappedBuffer(resultSet.getBytes(8));
-                RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(buf1, level.registryAccess());
-                DataComponentPatch patch = DataComponentPatch.STREAM_CODEC.decode(buf);
+                DataComponentPatch patch = readPatch(resultSet.getBytes(8), level);
                 itemHistory.add(new ItemHistory(
                         resultSet.getLong(1),
                         resultSet.getString(2),

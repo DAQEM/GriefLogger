@@ -2,17 +2,17 @@ package com.daqem.grieflogger.command;
 
 import com.daqem.grieflogger.GriefLogger;
 import com.daqem.grieflogger.player.GriefLoggerServerPlayer;
+import com.daqem.knot.Knot;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 
 public class InspectCommand implements ICommand {
 
-
     @Override
     public LiteralArgumentBuilder<CommandSourceStack> getCommand() {
         return Commands.literal("inspect")
-                .requires(source -> source.hasPermission(2))
+                .requires(Knot.PERMISSIONS.require("grieflogger.command.inspect", Commands.LEVEL_GAMEMASTERS))
                 .executes(context -> inspect(context.getSource()));
     }
 
