@@ -1,44 +1,43 @@
 modLoader = "javafml"
-loaderVersion = "[3,)"
-#issueTrackerURL = ""
-license = "Apache-2.0"
+loaderVersion = "[1,)"
+issueTrackerURL = "${mod_repository}/issues"
+license = "${mod_license}"
 
 [[mods]]
-modId = "grieflogger"
+modId = "${mod_id}"
 version = "${version}"
-displayName = "GriefLogger"
-authors = "DAQEM"
-description = '''
-A mod that logs all player interactions with blocks and entities and stores them in a database.
-'''
-#logoFile = ""
+license = "${mod_license}"
+displayName = "${mod_name}"
+authors = "${mod_author}"
+credits = "${mod_author}"
+description = "${mod_description}"
 
-[[dependencies.grieflogger]]
+[[dependencies."${mod_id}"]]
 modId = "neoforge"
-mandatory = true
-versionRange = "[3,)"
+type = "required"
+versionRange = "[21.1,)"
 ordering = "NONE"
 side = "SERVER"
 
-[[dependencies.grieflogger]]
+[[dependencies."${mod_id}"]]
 modId = "minecraft"
-mandatory = true
-versionRange = "[1.21.1,)"
+type = "required"
+versionRange = "[${minecraft_version}]"
 ordering = "NONE"
 side = "SERVER"
 
-[[dependencies.grieflogger]]
-modId = "architectury"
-mandatory = true
-versionRange = "[13.0.8,)"
+[[dependencies."${mod_id}"]]
+modId = "knot"
+type = "required"
+versionRange = "[${knot_version},)"
 ordering = "AFTER"
 side = "SERVER"
 
-[[dependencies.grieflogger]]
-modId = "supermartijn642configlib"
-mandatory = true
-versionRange = "[${config_library_version},)"
-ordering = "NONE"
+[[dependencies."${mod_id}"]]
+modId = "yamlconfig"
+type = "required"
+versionRange = "[${yamlconfig_version},)"
+ordering = "AFTER"
 side = "SERVER"
 
 [[mixins]]
