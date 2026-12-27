@@ -17,7 +17,6 @@ import java.util.Map;
 import com.daqem.grieflogger.GriefLogger;
 import com.daqem.grieflogger.config.GriefLoggerConfig;
 
-import com.daqem.knot.api.platform.KnotPlatform;
 import com.daqem.knot.api.platform.ModInfo;
 import com.daqem.knot.api.platform.Platform;
 import com.google.gson.Gson;
@@ -56,7 +55,7 @@ public class LanguageManager {
 
     private static void loadLanguage(String modId, String language) {
         String location = "/assets/" + modId + "/lang/" + language + ".json";
-        try (InputStream stream = getInputStream(location)) {
+        try (InputStream stream = Platform.INFO.openResource(location)) {
             if (stream == null) {
                 return;
             }
@@ -64,13 +63,6 @@ public class LanguageManager {
         } catch (Exception e) {
             GriefLogger.LOGGER.error("Failed to load language file for mod: {}, language: {}", modId, language, e);
         }
-    }
-
-    private static InputStream getInputStream(String location) {
-        if (Platform.INFO.getPlatform() == KnotPlatform.FABRIC) {
-            return Language.class.getResourceAsStream(location);
-        }
-        return Thread.currentThread().getContextClassLoader().getResourceAsStream(location);
     }
 
     private static void loadLanguage(MinecraftServer server, String languageCode) {
