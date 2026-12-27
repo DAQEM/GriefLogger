@@ -1,7 +1,9 @@
 package com.daqem.grieflogger;
 
 import com.daqem.grieflogger.event.*;
+import com.daqem.grieflogger.player.GriefLoggerServerPlayer;
 import com.daqem.grieflogger.thread.ThreadManager;
+import com.daqem.knot.events.EventsService;
 import org.slf4j.Logger;
 
 import com.daqem.grieflogger.config.GriefLoggerConfig;
@@ -53,11 +55,30 @@ public class GriefLogger {
         PlayerQuitEvent.registerEvent();
         LevelLoadEvent.registerEvent();
         RegisterCommandEvent.registerEvent();
+        CommandEvent.registerEvent();
 
         ChatEvent.registerEvent();
         CommandEvent.registerEvent();
         ServerStartedEvent.registerEvent();
         ServerStoppedEvent.registerEvent();
+
+        EventsService.Player.OPEN_MENU.register((player, provider) -> {
+            if (player instanceof GriefLoggerServerPlayer glPlayer) {
+                glPlayer.grieflogger$onOpenMenu(provider);
+            }
+        });
+
+        EventsService.Player.CLOSE_CONTAINER.register(player -> {
+            if (player instanceof GriefLoggerServerPlayer glPlayer) {
+                glPlayer.grieflogger$onCloseContainer();
+            }
+        });
+
+        EventsService.Server.Tick.SERVER_PLAYER_PRE.register(player -> {
+            if (player instanceof GriefLoggerServerPlayer glPlayer) {
+                glPlayer.grieflogger$flushItemQueue();
+            }
+        });
     }
 
     private static boolean prepareDatabase() {
