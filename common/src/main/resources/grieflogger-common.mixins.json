@@ -6,15 +6,7 @@
   "client": [
   ],
   "mixins": [
-    "ItemMixin",
-    "MixinArmorStand",
-    "MixinBucketItem",
-    "MixinEnderManLeaveBlockGoal",
-    "MixinEnderManTakeBlockGoal",
-    "MixinLivingEntity",
-    "MixinServerExplosion",
-    "MixinServerPlayer",
-    "ProjectileMixin"
+    "MixinServerPlayer"
   ],
   "injectors": {
     "defaultRequire": 1
