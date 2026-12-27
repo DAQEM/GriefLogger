@@ -7,6 +7,7 @@ import com.daqem.grieflogger.model.history.BlockHistory;
 import com.daqem.grieflogger.model.history.ContainerHistory;
 import com.daqem.grieflogger.model.history.IHistory;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
 
 import java.util.List;
 
@@ -19,4 +20,7 @@ public interface GriefLoggerServerPlayer extends GriefLoggerPlayer {
     ServerPlayer grieflogger$asServerPlayer();
     List<Page> grieflogger$getPages();
     void grieflogger$setPages(List<Page> pages);
+    void grieflogger$onOpenMenu(MenuProvider provider);
+    void grieflogger$onCloseContainer();
+    void grieflogger$flushItemQueue();
 }
