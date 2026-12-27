@@ -6,7 +6,7 @@ plugins {
 apply from: rootProject.file("gradle/scripts/publishing.gradle")
 apply from: rootProject.file("gradle/scripts/maven-publishing.gradle")
 
-def mixinConfigs = ["${mod_id}-common.mixins.json".toString(), "${mod_id}-forge.mixins.json".toString()]
+def mixinConfigs = ["${mod_id}-common.mixins.json".toString()]
 
 legacyForge {
     version = "${minecraft_version}-${forge_version}"

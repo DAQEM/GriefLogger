@@ -1,5 +1,6 @@
 package com.daqem.grieflogger.player;
 
+import net.minecraft.world.MenuProvider;
 import com.daqem.grieflogger.command.page.Page;
 import com.daqem.grieflogger.model.SimpleItemStack;
 import com.daqem.grieflogger.model.action.ItemAction;
@@ -12,6 +13,9 @@ import java.util.List;
 
 public interface GriefLoggerServerPlayer extends GriefLoggerPlayer {
 
+    void grieflogger$openMenu(MenuProvider provider);
+    void grieflogger$doCloseContainer();
+    void grieflogger$tick();
     boolean grieflogger$isInspecting();
     void grieflogger$setInspecting(boolean inspecting);
     void grieflogger$sendInspectMessage(List<IHistory> history);
