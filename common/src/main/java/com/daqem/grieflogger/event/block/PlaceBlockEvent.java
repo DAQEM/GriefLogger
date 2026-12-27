@@ -1,8 +1,6 @@
 package com.daqem.grieflogger.event.block;
 
-import com.daqem.grieflogger.model.action.BlockAction;
 import com.daqem.grieflogger.player.GriefLoggerServerPlayer;
-import com.daqem.grieflogger.util.EntityUtils;
 import com.daqem.knot.events.EventResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +15,6 @@ public class PlaceBlockEvent {
                 return EventResult.INTERRUPT_FALSE;
             }
         }
-        EntityUtils.logBlockAction(level, pos, state, placer, placer, BlockAction.PLACE_BLOCK);
         return EventResult.PASS;
     }
 }
