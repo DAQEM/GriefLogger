@@ -5,17 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "minVersion": "0.8",
   "server": [
-    "DrinkItemMixin",
-    "ItemMixin",
-    "MixinArmorStand",
-    "MixinBucketItem",
-    "MixinCommands",
-    "MixinEnderManLeaveBlockGoal",
-    "MixinEnderManTakeBlockGoal",
-    "MixinExplosion",
-    "MixinItemStack",
-    "MixinServerPlayer",
-    "ProjectileMixin"
+    "MixinServerPlayer"
   ],
   "injectors": {
     "defaultRequire": 1
