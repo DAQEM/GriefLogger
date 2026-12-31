@@ -18,6 +18,7 @@ public class ContainerTransactionManager implements IContainerTransactionManager
 
     private final List<SimpleItemStack> initialItems = new ArrayList<>();
     private final List<SimpleItemStack> finalItems = new ArrayList<>();
+    private boolean finalized = false;
 
     public ContainerTransactionManager(BaseContainerBlockEntity blockEntity) {
         this.blockEntity = blockEntity;
@@ -27,6 +28,10 @@ public class ContainerTransactionManager implements IContainerTransactionManager
     }
 
     public void finalize(ServerPlayer serverPlayer) {
+        if (this.finalized) {
+            return;
+        }
+        this.finalized = true;
         constructFinalItems();
         List<SimpleItemStack> removedItems = getRemovedItems();
         List<SimpleItemStack> addedItems = getAddedItems();

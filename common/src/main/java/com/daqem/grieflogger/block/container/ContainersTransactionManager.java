@@ -19,6 +19,7 @@ public class ContainersTransactionManager implements IContainerTransactionManage
 
     private final Map<BaseContainerBlockEntity, List<SimpleItemStack>> initialItems = new HashMap<>();
     private final Map<BaseContainerBlockEntity, List<SimpleItemStack>> finalItems = new HashMap<>();
+    private boolean finalized = false;
 
     public ContainersTransactionManager(List<BaseContainerBlockEntity> blockEntities) {
         this.blockEntities = blockEntities;
@@ -32,6 +33,10 @@ public class ContainersTransactionManager implements IContainerTransactionManage
     }
 
     public void finalize(ServerPlayer serverPlayer) {
+        if (this.finalized) {
+            return;
+        }
+        this.finalized = true;
         for (BaseContainerBlockEntity blockEntity : blockEntities) {
             constructFinalItems(blockEntity);
 
