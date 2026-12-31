@@ -91,17 +91,19 @@ public abstract class MixinServerPlayer extends Player implements GriefLoggerSer
 
     @Override
     public void grieflogger$onCloseContainer() {
-        if (this.grieflogger$containerTransactionManager != null) {
-            this.grieflogger$containerTransactionManager.finalize(grieflogger$asServerPlayer());
+        IContainerTransactionManager transactionManager = this.grieflogger$containerTransactionManager;
+        if (transactionManager != null) {
             this.grieflogger$containerTransactionManager = null;
+            transactionManager.finalize(grieflogger$asServerPlayer());
         }
     }
 
     @Override
     public void grieflogger$flushItemQueue() {
         if (!grieflogger$itemQueue.isEmpty()) {
-            Services.ITEM.insertMap(getUUID(), level(), blockPosition(), new HashMap<>(grieflogger$itemQueue));
+            Map<ItemAction, List<SimpleItemStack>> queuedItems = new HashMap<>(grieflogger$itemQueue);
             grieflogger$itemQueue.clear();
+            Services.ITEM.insertMap(getUUID(), level(), blockPosition(), queuedItems);
         }
     }
 
